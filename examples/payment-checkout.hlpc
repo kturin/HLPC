@@ -1,3 +1,4 @@
+# HLPC v0.2.1
 # Design sketch, not a production or compliance specification.
 DEFINE PaymentProvider
     CONST supported-methods
@@ -46,7 +47,7 @@ ASYNC ACTION prepare-payment(attempt-id)
     coordinate creation and cancellation using durable attempt state
     create or recover provider session using stable attempt identity
     preserve unknown state when provider outcome cannot be established
-    START reconcile-payment(attempt-id)
+    START reconcile-payment(attempt-id) WITH First PER attempt-id
     FORBID unsafe retries beyond provider identity protection
 
 WHEN provider-webhook arrives WITH message
@@ -63,7 +64,9 @@ WHEN checkout-server begins
     recover unfinished preparation, reconciliation, webhooks and fulfillment
 
 ASYNC ACTION reconcile-payment(attempt-id)
-    LET evidence = AWAIT provider.payment-status(attempt-id)
+    LET attempt = load durable attempt by attempt-id
+    LET provider = provider recorded for attempt
+    LET evidence = AWAIT provider.payment-status(attempt)
     Transaction WITHIN checkout-storage
         MATCH evidence
             captured(details):
@@ -81,6 +84,8 @@ ASYNC ACTION reconcile-payment(attempt-id)
 
 ASYNC ACTION request-cancellation(customer, order-id)
     verify authorization
+    LET attempt-id = identity of active attempt for order-id
+    STOP IF attempt-id is absent
     record cancellation intent for active attempt
     coordinate with outstanding creation and request provider cancellation
     START reconcile-payment(attempt-id) WITH First PER attempt-id
@@ -94,7 +99,8 @@ ASYNC ACTION fulfill-order(order-id)
     fulfill and record delivery with durable logical identity
     GUARANTEE repeated execution cannot duplicate fulfillment effects
 
-MODULE checkout-client(checkout-id)
+MODULE checkout-client(customer, checkout-id)
+EXTERNAL server = checkout-server with authenticated customer context
 STATE checkout = none
 STATE submitting = false
 STATE uncertain = false
@@ -125,26 +131,31 @@ WHEN pay.clicked IF can-pay
 WHEN resume-payment.clicked
     open validated provider session
 WHEN cancel-payment.clicked
-    START server.request-cancellation(order-id) WITH First PER checkout-id
+    START server.request-cancellation(customer, checkout.order-id) WITH First PER checkout-id
 WHEN checkout reveals verified paid order
-    navigate-to-confirmation(order-id)
+    navigate-to-confirmation(checkout.order-id)
 
 ASYNC ACTION submit-payment
     SET submitting = true
     persist new submission identity before transmission
-    MATCH AWAIT server.confirm-checkout(checkout-id, accepted-quote, method, submission-id)
+    MATCH AWAIT server.confirm-checkout(customer, checkout-id, accepted-quote, method, submission-id)
         quote-changed(quote): SET accepted-quote = none
-        attempt: display payment in progress
+        attempt:
+            SET uncertain = true
+            display payment in progress
         OTHERWISE: display outcome
     ON FAILURE
         SET uncertain = true
     FINALLY
         SET submitting = false
-        START refresh-checkout
+        START refresh-checkout WITH Latest PER checkout-id
 
 ASYNC ACTION refresh-checkout
-    obtain authorized server snapshot and reject stale versions
-    SET uncertain = false IF submission identity authoritatively resolved
+    LET snapshot = obtain authorized server snapshot
+    ATOMIC WITHIN checkout-session
+        STOP IF checkout exists AND snapshot is older than checkout
+        SET checkout = snapshot
+        SET uncertain = false IF submission identity authoritatively resolved
 
 INVARIANT at most one unresolved attempt PER order
 INVARIANT inventory reservations do not exceed available stock

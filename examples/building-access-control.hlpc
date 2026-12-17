@@ -1,0 +1,234 @@
+# HLPC v0.2.1
+# Badge access for the doors of one building.
+# Design sketch, not a life-safety, fire-code or security certification specification.
+# Precision is deliberately uneven: life-safety timing and revocation are exact,
+# credential cryptography and hardware are delegated.
+
+DEFINE DoorLock
+    STATE position = secured
+    STATE door-open = false
+    EVENT opened
+    EVENT closed
+    EVENT forced-open
+    SYNC ACTION release()
+    SYNC ACTION secure()
+    SYNC ACTION indicate(signal)
+    GUARANTEE release() takes physical effect without waiting for any network
+    GUARANTEE forced-open is emitted when the door opens while position is secured
+    NOT GUARANTEED secure() holds the door while door-open is true
+    UNSPECIFIED fail-safe or fail-secure hardware, reader and sensor wiring
+
+TYPE rules = (badge, revoked, schedule, lockdown-override, issued-at)
+TYPE verdict = grant OR deny(reason)
+
+MODULE door-controller(door)
+LIFETIME controller power cycle
+EXTERNAL access-authority
+EXTERNAL fire-alarm-panel
+DoorLock lock
+
+CONST release-duration = 5s
+CONST held-open-limit = 30s
+CONST authority-deadline = 800ms
+CONST cache-max-age = 15min
+
+STATE mode = normal          # normal | lockdown | fire-release
+STATE rule-cache = empty WITH Durable
+STATE cache-issued-at = never WITH Durable
+STATE audit-outbox = [] WITH Durable
+DERIVE cache-usable = cache-issued-at is not never AND 0s <= now - cache-issued-at <= cache-max-age
+# A DERIVE may read the clock; decide() below may not, so its moment is an argument.
+
+EVENT badge-presented(badge)
+EVENT access-decided(badge, verdict)
+
+# ---- Pure decision: same inputs, same verdict, no clock, no network ----
+
+SYNC COMPUTE decide(badge, entry, current-mode, moment)
+    RETURN deny(no-information) IF entry is none
+    RETURN deny(revoked) IF entry.revoked
+    RETURN deny(lockdown) IF current-mode is lockdown AND NOT entry.lockdown-override
+    RETURN deny(outside-schedule) IF moment is outside entry.schedule for door
+    RETURN grant
+
+# ---- Reads: may consult changing state, must not change anything relevant ----
+
+ASYNC READ ask-authority(badge)
+    RETURN AWAIT access-authority.rules-for(badge, door)
+        WITH Timeout(authority-deadline)
+    # The authority logs queries. That log is outside this contract on purpose.
+
+SYNC READ cached-entry(badge)
+    RETURN entry for badge in rule-cache IF cache-usable OTHERWISE none
+
+# ---- Admission ----
+
+WHEN badge-presented(badge)
+    START admit(badge)
+        WITH First
+        PER door
+# A second tap during a pending check is ignored, not queued.
+
+ASYNC ACTION admit(badge)
+    LET entry = AWAIT ask-authority(badge)
+        OTHERWISE cached-entry(badge)    # on timeout or transport failure
+    ATOMIC WITHIN door-controller
+        LET moment = current time
+        STOP IF a local revocation exists for badge
+        LET outcome = decide(badge, entry, mode, moment)
+        append (badge, outcome, source of entry, moment) to audit-outbox
+        IF outcome is grant
+            lock.release()
+            START relock-after-use() WITH Latest PER door
+    EMIT access-decided(badge, outcome)
+    IF outcome is not grant
+        lock.indicate(denied)
+
+# The ATOMIC block reads mode after the wait, so a lockdown during the wait still applies.
+REQUIRE revocation and mode changes are serialized with the admission decision and release
+# Cancelling a pending admission cannot undo an earlier physical release.
+
+ASYNC ACTION relock-after-use
+    AWAIT ANY OF (lock.opened, release-duration)
+    AWAIT UNTIL lock.door-open is false
+    STOP IF mode is fire-release
+    lock.secure()
+
+# ---- Keeping rules current ----
+
+EVERY 5min
+    START refresh-cache WITH First PER door
+
+ASYNC ACTION refresh-cache
+    LET snapshot = AWAIT access-authority.rules-snapshot(door)
+        WITH Timeout(30s)
+        WITH Retry
+    ATOMIC WITHIN door-controller
+        SET rule-cache = snapshot.rules
+        SET cache-issued-at = snapshot.issued-at
+    # issued-at comes from the authority, so a slow download cannot make old rules look fresh.
+
+WHEN access-authority emits badge-revoked(badge)
+    record revocation durably even if badge is absent from rule-cache
+    mark badge revoked in rule-cache
+    CANCEL unfinished admit(badge) PER door
+
+# ---- Modes ----
+
+WHEN fire-alarm-panel.alarm BECOMES active
+    SET mode = fire-release
+    CANCEL every unfinished admit PER door
+    lock.release()
+
+WHEN fire-alarm-panel.alarm BECOMES inactive
+    keep lock released UNTIL security staff resets this door
+    # Reset sets mode = normal and secures the lock once the door is closed.
+
+WHEN access-authority emits lockdown-started
+    SET mode = lockdown UNLESS mode is fire-release
+    CANCEL every unfinished admit PER door
+    lock.secure() IF NOT lock.door-open AND mode is not fire-release
+
+WHEN access-authority emits lockdown-ended
+    SET mode = normal IF mode is lockdown
+
+# ---- Alarms and audit ----
+
+WHEN lock.opened
+    START watch-held-open() WITH Latest PER door
+
+ASYNC ACTION watch-held-open
+    AWAIT held-open-limit
+    STOP IF NOT lock.door-open
+    START alarm(held-open)
+# Latest matters: open, close, reopen at 29s must not alarm at 30s.
+
+WHEN lock.forced-open UNLESS mode is fire-release
+    START alarm(forced-open)
+
+ASYNC ACTION alarm(kind)
+    append (kind, current time) to audit-outbox
+    START access-authority.notify-security(door, kind)
+        WITH Throttle(60s)
+        PER (door, kind)
+# Throttling limits notifications, never the audit record.
+
+EVERY 1min WHILE audit-outbox contains unsent entries
+    START upload-audit WITH First PER door
+# Retry is bounded; this periodic restart is what makes eventual delivery follow.
+
+ASYNC ACTION upload-audit
+    WITH Idempotent(entry ids)
+    send oldest unsent entries to access-authority
+        WITH Timeout(10s)
+        WITH Retry
+    mark entries sent only after acknowledgement
+
+# ---- Contracts ----
+
+REQUIRE egress from inside is mechanically possible in every mode
+FORBID any mode, failure or power state that blocks egress
+GUARANTEE lock released within 1s after fire alarm becomes active
+    independent of access-authority, network and pending admissions
+GUARANTEE every release caused by a badge is recorded in audit-outbox BEFORE lock.release()
+FORBID granting a badge after its revocation has reached this controller
+FORBID a decision taken before lockdown releasing the lock after lockdown started
+INVARIANT lock.position is secured OR relock-after-use is unfinished OR mode is fire-release
+ASSUME fire-alarm-panel signal reaches the controller without passing through the network
+ASSUME access-authority becomes reachable again after any outage
+GUARANTEE every audit entry eventually reaches access-authority
+ASSUME fair retries, eventual acknowledgements and durable storage
+
+PREFER a fresh authority answer OVER cached rules
+OPTIMIZE badge-to-release latency
+    ONLY IF no revocation known to this controller is bypassed
+
+NOT GUARANTEED revocation takes effect at a disconnected door before the cache expires
+UNRESOLVED how to enforce cache expiry between lookup and physical release
+NOT GUARANTEED CANCEL of admit re-secures a lock it has already released
+CONSEQUENCE lockdown and revocation stop pending decisions, not doors already open
+
+UNSPECIFIED reader protocol, credential cryptography and cache data structure
+UNSPECIFIED how security staff authenticates a reset
+UNSPECIFIED how the controller prioritises the fire signal, within the 1s guarantee
+UNRESOLVED how to handle audit write failure while preserving release accountability
+UNRESOLVED whether to revise the release guarantee for lockdown during fire-release
+UNRESOLVED what cache-usable means when the controller clock has drifted
+UNRESOLVED how to distinguish a reissued badge from a revoked credential
+UNRESOLVED how to coordinate pending relock work with newer grants and mode changes
+ASSUME local alarm delivery and actuation together fit the 1s release budget
+
+# ---- Observation and stress tests ----
+
+Monitor release-accountability
+    WHEN access-decided(badge, grant)
+        expect: the matching audit entry already exists in audit-outbox
+    WHEN lock.position CHANGES TO released
+        expect: a grant was just decided OR mode is fire-release
+
+Scenario revoked-while-checking
+    given: badge B is valid in rule-cache; authority is slow
+    steps:
+        B is presented
+        revocation of B reaches the controller before the authority answers
+    expect: B is denied OR admit(B) is cancelled; the lock stays secured
+
+Scenario fire-during-lockdown
+    given: mode is lockdown
+    steps: fire alarm becomes active
+    expect: egress possible; lock released within 1s
+        # Tests the current guarantee. A possible exception remains under discussion.
+
+Scenario offline-revocation
+    given: normal mode, authority unreachable, accurate clock and valid schedule
+        last snapshot 10min old lists badge B as valid, no local revocation
+    steps:
+        B is revoked at the authority
+        B is presented 2min later
+    expect: B is granted from cache and the grant is audited
+        # Allowed by the NOT GUARANTEED on offline revocation above; 3min later the cache expires and B is denied.
+
+Scenario reopened-door
+    given: badge grant at t = 0
+    steps: door opens at 1s, closes at 10s, reopens at 29s, closes at 40s
+    expect: no held-open alarm

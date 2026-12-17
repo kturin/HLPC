@@ -1,6 +1,6 @@
 # Design status and open questions
 
-*v0.2.0-draft · Consolidation of founding discussion*
+*v0.2.1 · Draft design status*
 
 ## Accepted foundation
 
@@ -27,7 +27,7 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 
 | Choice | Reason / status |
 |---|---|
-| Version v0.2.0-draft | Editorial label distinguishing this expanded draft from the existing starter repository; not a release. |
+| Version v0.2.1 | Identifies this draft revision. Its proposals remain provisional. |
 | PascalCase extensions and `WITH Latest`, `WITH Debounce(...)` | Distinct ownership and composability; final policy notation open. |
 | Indentation, kebab-case identifiers, contextual prose | Readable convention; formal/informal delimiters and parsing rules open. |
 | `DERIVE` explicitly for live bindings | Avoid ambiguity with initial/configuration assignment. |
@@ -52,6 +52,31 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 | Medium | Scope and data model: aliasing, mutable locals, deep immutability, derived dependency cycles | Construct a small editor model with shared state and snapshots. |
 | Medium | Tooling: lexical vs semantic classification, tolerant parsing, incremental equivalence | Build a highlighter prototype that does not reject prose. |
 | Later | Intent-to-implementation traceability and reconciliation | Compare two independent implementations against the same fragment and scenarios. |
+
+## Decision log
+
+Record each new design decision here, newest last, using the next free ID after the accepted foundation (D15, D16, and so on). A decision is recorded only when the author has made or approved it. A proposal that is not yet approved belongs in the open design agenda above, not here. Before reopening a question that has an entry, read the entry and its reasoning; reopen it only with a new argument, and record the outcome as a new entry that names the one it replaces.
+
+When a decision changes the meaning of a construct, update [SPECIFICATION.md](SPECIFICATION.md) or [EXTENSIONS.md](EXTENSIONS.md), [GLOSSARY.md](GLOSSARY.md) and the affected examples in the same change.
+
+### Template
+
+```markdown
+### Dnn — Short title
+
+- **Date:** YYYY-MM-DD
+- **Status:** accepted | replaced by Dnn | withdrawn
+- **Question:** What had to be decided.
+- **Options considered:** Each option in one line, with its main cost.
+- **Decision:** What was chosen, in one or two sentences.
+- **Reasoning:** Why this option, and why not the others.
+- **Affects:** Documents, constructs and examples that had to change.
+- **Decided by:** The author, or the person who approved it.
+```
+
+### Entries
+
+No entries yet. Decisions D01 to D14 above predate this log.
 
 ## Change discipline
 

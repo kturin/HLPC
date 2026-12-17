@@ -1,16 +1,35 @@
 # HLPC — Language of Software Intent
 
-HLPC (High Level Pseudo Code) is a non-executable notation for humans and language models to express, review, refine and communicate software intent.
+HLPC (High Level Pseudo Code) is a language for humans and language models to **express, review, refine and communicate software intent**.
 
-**Founding manifesto and draft language reference · v0.2.0-draft · 2026-12-17**
+You can sketch an application, explain an existing system, describe an algorithm or specify precise behavioural guarantees. You choose how much detail and formality the purpose calls for.
+
+**Founding manifesto and draft language reference · v0.2.1 · 2026-12-17**
 
 > It’s not a specification language (unless you want it to be).
+> 
 > It’s not really pseudocode (unless you want it to be).
+> 
 > HLPC is first and foremost a language of expressing software intent.
 
 ![HLPC concept](diagrams/intent.svg)
 
+## Precision where it matters
+
+> **Formal until not formal, but formally obvious when not formal.**
+
+```hlpc
+ASYNC READ reverse-geocode(location)
+    RETURN a human-readable address for location
+    GUARANTEE only the requested location is disclosed to the provider
+    UNSPECIFIED provider selection and address formatting
+```
+
+The author specifies exactly what the provider may learn while leaving the lookup algorithm, provider and address format open. This is **selective precision**.
+
 ## Reading order
+
+Using HLPC in your own project? Start with [USAGE.md](USAGE.md) for a quick pre-review, a human-written intent log or a reference for an agent skill.
 
 | Document | Purpose |
 |---|---|
@@ -18,14 +37,16 @@ HLPC (High Level Pseudo Code) is a non-executable notation for humans and langua
 | [SPECIFICATION.md](SPECIFICATION.md) | Draft language reference: notation, state, effects, control, time, contracts |
 | [EXTENSIONS.md](EXTENSIONS.md) | `DEFINE`, domain vocabulary, reusable policies and interpretation contexts |
 | [AGENTIC-WORKFLOW.md](AGENTIC-WORKFLOW.md) | Human/agent collaboration, review, refinement and tooling |
-| [DESIGN-STATUS.md](DESIGN-STATUS.md) | Accepted decisions, working conventions, open questions and next experiments |
+| [DESIGN-STATUS.md](DESIGN-STATUS.md) | Accepted decisions, decision log, working conventions, open questions and next experiments |
+| [GLOSSARY.md](GLOSSARY.md) | One-line meaning of every construct, connector and standard extension |
 | [DIAGRAMS.md](DIAGRAMS.md) | Diagram guide and editable sources |
 | [EXAMPLES.md](EXAMPLES.md) | Annotated example corpus |
-| [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md) | Guidance for contributors and agents |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose and review language changes |
+| [AGENTS.md](AGENTS.md) | Instructions for agents working in this repository |
 
 ## A taste of HLPC
 
-Select a location on a map and display its address. Rapid changes must not allow an older lookup to overwrite the latest result.
+Select a location on a map and display its address. Rapid changes must not allow an older lookup to overwrite the latest result. Here, `Map` supplies the selected location and `Panel` presents the lookup status or address. Both are domain concepts.
 
 ```hlpc
 EXTERNAL geo-api
@@ -58,8 +79,16 @@ UNSPECIFIED map provider, address formatting and cache implementation
 
 This example is complete with respect to its stated intent: selection triggers a lookup, the lookup produces an outcome, and that outcome determines what is presented. The external API and domain concepts are intentionally abstract. Completeness of intent does not require completeness of implementation.
 
+## Participating in language design
+
+Examples, counterexamples, design criticism and tooling experiments are welcome. What intent is difficult to express today? Can existing constructs express it clearly? What ambiguity would a proposed change resolve or introduce?
+
+Browse the [open questions](DESIGN-STATUS.md#open-design-agenda) and see [how to contribute](CONTRIBUTING.md). The [full map example](examples/reverse-geocoding.hlpc) explores what happens when input is invalid or a lookup needs a retry.
+
 ## Status and scope
 
 This is a consolidated design draft derived from the founding conversation and its v0.1 starter artifacts. It is not a released standard. The language reference distinguishes endorsed directions from proposed semantics; examples test the latter without ratifying them. Removed ideas are not included in the active vocabulary. PascalCase policies, explicit policy scopes and several operational conventions are editorial proposals in this draft, not decisions silently attributed to the author.
 
 All documents are plain Markdown; diagrams have standalone SVG and editable Graphviz sources. No compiler, parser or external dependencies are required to read the package.
+
+HLPC is available under the [MIT License](LICENSE).

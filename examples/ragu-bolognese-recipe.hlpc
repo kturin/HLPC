@@ -1,0 +1,135 @@
+# HLPC v0.2.1
+MODULE ragu-alla-bolognese
+
+# Serves 4–6 humans. Allow about 20 minutes for prep and 3 hours for cooking.
+# One cook, one batch. ASYNC does not give the cook an extra pair of hands.
+
+CONST ingredients = (
+    minced beef:          500g,
+    pancetta:             100g,
+    onion:                100g,
+    carrot:               100g,
+    celery:               100g,
+    tomato passata:       300g,
+    tomato concentrate:    30g,
+    dry wine:             150ml,
+    whole milk:           150ml,
+    beef stock:           250ml plus extra as needed,
+    olive oil:             15ml,
+    tagliatelle:           4–6 portions,
+    parmigiano reggiano:   freshly grated, to taste,
+    water, salt and black pepper: as needed
+)
+
+REQUIRE fresh, good-quality ingredients
+STATE pot = empty heavy-bottomed cooking vessel
+DERIVE meat-ready = meat in pot is tender AND thoroughly cooked
+EVENT dinner-ready
+
+ASYNC ACTION prepare-soffritto
+    finely dice onion, carrot, celery and pancetta
+    heat pot over medium-low heat
+    add pancetta and olive oil
+    AWAIT UNTIL pancetta releases its fat
+    add diced vegetables and reduce heat
+    stir occasionally UNTIL vegetables are soft, about 10–15 minutes
+    FORBID burning or significant browning of vegetables
+
+SYNC ACTION brown-meat
+    set soffritto aside and increase heat to medium-high
+    FOR EACH batch of minced beef small enough to fit in a single layer
+        add batch to pot and break apart large clumps
+        brown thoroughly without drying out
+        set browned batch aside
+    return all meat and soffritto to pot
+
+ASYNC ACTION deglaze
+    add wine and scrape caramelized residue from bottom of pot
+    reduce over medium heat
+    AWAIT UNTIL most free liquid has evaporated
+
+ASYNC ACTION develop-sauce
+    add tomato concentrate and fry gently while stirring for 2 minutes
+    add passata and 250ml beef stock
+    bring to a gentle simmer and partially cover pot
+    LET simmer-started = current-time()
+    INVARIANT sauce stays at a gentle simmer throughout both timed loops
+
+    WHILE time elapsed since simmer-started < 2h
+        stir thoroughly and adjust heat to maintain a gentle simmer
+        IF sauce is drying out
+            add a splash of stock
+        AWAIT 15min
+
+    add milk gradually while stirring
+    WHILE NOT meat-ready
+        maintain gentle simmer and stir regularly
+        IF sauce is drying out
+            add a splash of stock
+        AWAIT 10min
+
+    FORBID letting the sauce scorch during either wait
+
+# A tasting spoonful is negligible at the scale of dinner.
+SYNC READ assess-flavour
+    taste sauce
+    RETURN perceived saltiness and balance
+
+ASYNC ACTION finish-sauce
+    IF sauce is too watery
+        reduce uncovered, stirring regularly UNTIL sauce coats a spoon
+    IF sauce is too thick
+        stir in small amounts of stock UNTIL sauce flows off the spoon slowly
+
+    LET assessment = assess-flavour()
+    use assessment to guide final seasoning
+    IF assessment indicates insufficient salt
+        add salt a pinch at a time, tasting between additions
+    add freshly ground black pepper to taste
+    PREFER correcting imbalance to masking it
+
+ASYNC ACTION prepare-pasta
+    boil generously salted water and add tagliatelle
+    AWAIT UNTIL pasta is al dente
+    reserve some cooking water and drain pasta
+    RETURN (pasta = drained pasta, water = reserved cooking water)
+
+ASYNC ACTION cook-ragu
+    AWAIT prepare-soffritto()
+    brown-meat()
+    AWAIT deglaze()
+    AWAIT develop-sauce()
+    AWAIT finish-sauce()
+    remove pot from heat
+    AWAIT 10min
+    RETURN pot.contents
+
+ASYNC ACTION serve-dinner
+    LET ragu = AWAIT cook-ragu()
+    LET dish = AWAIT prepare-pasta()
+    toss dish.pasta with enough ragu to coat it
+    IF needed to improve cohesion
+        add a splash of dish.water
+    serve with freshly grated parmigiano reggiano
+    EMIT dinner-ready
+
+START serve-dinner()
+
+GUARANTEE at least 2h of gentle simmering before adding milk
+GUARANTEE meat is tender and thoroughly cooked before serving
+PREFER tagliatelle to spaghetti
+PREFER slow reduction to artificial thickening
+PREFER meat flavour to tomato flavour
+
+FORBID ketchup
+FORBID rushing the simmering process
+FORBID mistaking additional garlic for additional authenticity
+
+UNSPECIFIED exact wine variety, pot manufacturer,
+    vegetable dicing geometry and stirring utensil
+NOT GUARANTEED exact cooking duration
+
+Scenario impatient-guest
+    given: two hours have elapsed and the meat is still tough
+    steps: a guest points at the clock
+    expect: continue simmering after adding milk, dinner-ready remains unannounced

@@ -1,6 +1,8 @@
 # Working with HLPC: humans, agents and tools
 
-*v0.2.0-draft*
+*v0.2.1 · Draft*
+
+For a guide you can reference from another project's skill, see [Using HLPC in another project](USAGE.md). It covers activation, version selection and the scope of authorized work.
 
 ## 1. A possible workflow, not a requirement
 

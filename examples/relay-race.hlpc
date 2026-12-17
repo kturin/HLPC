@@ -1,0 +1,58 @@
+# HLPC v0.2.1
+MODULE playground-relay(team)
+
+# House rules. Four runners take turns running a lap from the same line.
+# The referee calls each event in order. A dropped baton goes back to its carrier.
+REQUIRE team lists four distinct runners in running order
+ASSUME referee calls are accurate and handled one at a time
+
+EVENT whistle
+EVENT lap-completed(runner)
+EVENT dropped
+EVENT recovered-by(runner)
+EVENT passed-to(runner)
+EVENT team-finished(team)
+
+STATE leg = 1
+STATE phase = waiting
+STATE baton-down = false
+DERIVE carrier = runner at position leg in team
+DERIVE permitted-runner = carrier IF phase is running AND NOT baton-down OTHERWISE none
+
+WHEN whistle IF phase is waiting
+    SET phase = running
+
+WHEN dropped IF phase is running OR phase is exchanging
+    SET baton-down = true
+
+WHEN recovered-by(runner) IF baton-down AND runner is carrier
+    SET baton-down = false
+
+WHEN lap-completed(runner) IF runner is permitted-runner AND runner is carrier
+    IF leg = 4
+        SET phase = finished
+        EMIT team-finished(team)
+    OTHERWISE
+        SET phase = exchanging
+
+WHEN passed-to(runner) IF phase is exchanging AND NOT baton-down
+    IF runner is next runner after carrier in team
+        ATOMIC
+            SET leg = leg + 1
+            SET phase = running
+
+INVARIANT permitted-runner is carrier OR permitted-runner is none
+GUARANTEE a drop preserves both the leg and whether the lap was completed
+GUARANTEE team-finished occurs at most once per race for this team
+NOT GUARANTEED every team finishes
+UNSPECIFIED lap length and baton colour
+
+Scenario fumbled-handoff
+    given: the first runner completed a lap and dropped the baton before passing it
+    steps: the second runner picks it up and tries to start
+    expect: the first runner still owns the handoff and neither runner may run
+
+Scenario saved-handoff
+    given: the baton is down during the first exchange
+    steps: the first runner recovers it and passes it to the second
+    expect: the second runner may run without repeating the first lap

@@ -1,3 +1,4 @@
+# HLPC v0.2.1
 # Reactive form: local behaviour, not a complete authentication/security design.
 MODULE login
 STATE name = ""
@@ -27,11 +28,12 @@ WHEN login-button.clicked IF can-login
         WITH First
         PER login-session
 
-ASYNC ACTION login(name, password)
+ASYNC ACTION login(submitted-name, submitted-password)
     SET status = pending
-    MATCH AWAIT authenticate(name, password)
+    MATCH AWAIT authenticate(submitted-name, submitted-password)
         authenticated(session):
             establish-session(session)
+            clear password-field
             SET password = ""
             navigate-to-authenticated-view()
             SET status = success

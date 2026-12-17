@@ -1,3 +1,4 @@
+# HLPC v0.2.1
 # Working architecture: parser and semantic editor with AI review and saving.
 MODULE intent-editor(document-id, initial-document)
 LIFETIME editor-session
@@ -12,7 +13,7 @@ STATE suggestions = []
 STATE save-status = idle
 STATE review-status = idle
 DERIVE dirty = revision != saved-revision
-DERIVE current-analysis = analysis IF analysis.revision is revision OTHERWISE none
+DERIVE current-analysis = analysis IF analysis exists AND analysis.revision is revision OTHERWISE none
 DERIVE can-save = dirty AND save-status is not conflict
 
 SYNC COMPUTE tokenize(text)
@@ -65,7 +66,9 @@ WHEN editor-session begins OR revision CHANGES
         PER editor-session
 WHEN review-button.clicked
     START review-document(capture-snapshot()) WITH Latest PER editor-session
-WHEN save-button.clicked OR every 10s WHILE can-save
+WHEN save-button.clicked IF can-save
+    START save-document WITH Queue PER editor-session
+EVERY 10s WHILE can-save
     START save-document WITH Queue PER editor-session
 
 ASYNC ACTION refresh-analysis(snapshot)
@@ -74,12 +77,16 @@ ASYNC ACTION refresh-analysis(snapshot)
 ASYNC ACTION review-document(snapshot)
     SET suggestions = []
     SET review-status = pending
+    obtain consent before transmitting the snapshot
+    IF consent is declined
+        SET review-status = idle
+        STOP
     LET stream = AWAIT request-review(snapshot)
     FOR EACH suggestion emitted by stream
         STOP IF snapshot.revision != revision
         suggestions.append(suggestion tagged with snapshot.revision)
-    SET review-status = complete
-    ON FAILURE SET review-status = failure
+    SET review-status = complete IF snapshot.revision is revision
+    ON FAILURE SET review-status = failure IF snapshot.revision is revision
 ASYNC ACTION save-document
     STOP IF NOT can-save
     LET snapshot = capture-snapshot()
@@ -94,6 +101,7 @@ ASYNC ACTION save-document
         unknown: reconcile logical write identity before next write
         unavailable: SET save-status = failure
 
+REQUIRE review publications check revision and supersession together with each update
 INVARIANT visible highlights belong to current document revision
 GUARANTEE superseded work cannot publish stale results
 GUARANTEE closing editor-session invalidates local continuations

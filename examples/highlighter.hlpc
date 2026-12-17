@@ -1,3 +1,4 @@
+# HLPC v0.2.1
 # Low-level design fragment for tolerant HLPC semantic highlighting.
 MODULE hlpc-highlighter
 TYPE token = (text, kind, source-range)
@@ -61,8 +62,8 @@ WHEN document text CHANGES OR document opens
 
 ASYNC ACTION refresh(snapshot)
     LET result = AWAIT analyze(snapshot, document-analysis)
-    STOP IF document is closed OR snapshot.revision != document.revision
     ATOMIC WITHIN document-session
+        STOP IF document is closed OR snapshot.revision != document.revision
         SET document-analysis = result
         publish-highlights(result.highlights)
         publish-diagnostics(result.diagnostics)

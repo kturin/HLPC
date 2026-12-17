@@ -1,0 +1,30 @@
+# Contributing to HLPC
+
+HLPC helps humans and language models express software intent. A sketch, an explanation of an existing system and a precise behavioural contract are all useful contributions. No compiler or runtime is required.
+
+> Formal until not formal, but formally obvious when not formal.
+
+Start with the [manifesto](MANIFESTO.md) and [design status](DESIGN-STATUS.md). Check the relevant [draft semantics](SPECIFICATION.md) and [extension proposals](EXTENSIONS.md). For guidance on using HLPC in a software project, see [Agentic workflow](AGENTIC-WORKFLOW.md).
+
+## Start with a concrete question
+
+A short example where two readers predict different outcomes is enough to start a discussion. Describe the intended outcome and the choices left to the implementer. Mark assumptions and unresolved questions. Keep the example small enough to review.
+
+For instance, suppose lookup A is running when the user selects B. A finishes during the 300 ms delay before B starts. Can A still update the display? The [map example](examples/reverse-geocoding.hlpc) explicitly forbids this. Whether the policies alone imply that answer remains an [open question](DESIGN-STATUS.md#open-design-agenda).
+
+## Evaluate a proposed change
+
+1. **Selective precision.** What must observers be able to rely on? Which details can remain open?
+2. **Independence.** Can one property change without changing another? For example, an asynchronous computation can still be pure. Keep `COMPUTE`, `READ` and `ACTION` independent of `SYNC` and `ASYNC`.
+3. **Economy.** Try an ordinary operation, composition or reusable definition. What meaning would be lost without a new primitive?
+4. **Readability.** Compare alternatives side by side. Can a reader tell which parts carry language-defined meaning and which depend on context?
+5. **Consequences.** Try a counterexample involving concurrent work, failure or a hidden effect. Does the guarantee still follow? Does the proposal force an unnecessary implementation choice?
+
+Use uppercase for language constructs and connectors. PascalCase for extensions and kebab-case for application identifiers are working conventions. Keep unverified claims about prior art tentative.
+
+## Prepare a change
+
+- Use Markdown and plain-text `.hlpc` files. Keep examples complete for their stated purpose. Check the [example checklist](EXAMPLES.md#consistency-checklist).
+- Distinguish a proposal from an approved decision. Raise conflicts with the author. A historical suggestion, a sample or agreement among reviewers cannot settle a design question.
+- Track unresolved proposals in the [open agenda](DESIGN-STATUS.md#open-design-agenda). After author approval, record the decision in the [log](DESIGN-STATUS.md#decision-log). See [decision notes](decisions/README.md) for longer arguments.
+- Update affected reference sections, [glossary](GLOSSARY.md), examples and [diagrams](DIAGRAMS.md) together. Summarize changed behaviour, checks performed and remaining uncertainty.

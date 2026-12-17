@@ -1,1 +1,5 @@
-.idea
+# Editor settings
+/.idea/
+
+# Private workspace
+/local/

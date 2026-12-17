@@ -1,6 +1,6 @@
 # HLPC draft language reference
 
-**v0.2.0-draft · Semantic reference, not a mandatory formal grammar**
+**v0.2.1 · Semantic reference, not a mandatory formal grammar**
 
 This document describes a working interpretation of HLPC. The operation family, separation of domain vocabulary, and main consolidation decisions are endorsed. Detailed semantics below are provisional where not already settled. Normative-sounding sentences define the proposed interpretation of this draft, not a released standard. An HLPC document need not use any particular subset of these constructs.
 

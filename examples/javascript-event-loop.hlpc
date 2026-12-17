@@ -1,3 +1,4 @@
+# HLPC v0.2.1
 # Explanatory HLPC — simplified browser model, not a normative WHATWG/ECMAScript spec.
 MODULE browser-event-loop
 STATE task-queues PER task-source

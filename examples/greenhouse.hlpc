@@ -1,0 +1,238 @@
+# HLPC v0.2.1
+# Controlled-environment greenhouse — intent sketch.
+# Not an agronomic, electrical or safety-certification specification.
+# Precision is deliberately uneven: control limits, the irreversibility of applied
+# water and the fail-safe direction of sensors are exact; plant physiology, the
+# control algorithm and hardware are delegated.
+
+DEFINE GrowingZone
+    CONST crop
+    CONST target-moisture-range
+    CONST daily-water-limit
+    STATE soil-moisture = none
+    STATE fault = none
+    SYNC ACTION record-reading(value)
+        SET soil-moisture = value
+    SYNC ACTION raise-fault()
+        SET fault = raised
+    SYNC ACTION clear-fault()
+        SET fault = none
+    UNSPECIFIED sensor hardware, placement and calibration
+
+TYPE reading = plausible(value) OR implausible(raw) OR sensor-unavailable
+
+GrowingZone basil-bed
+    crop = basil
+    target-moisture-range = (low = 0.35, high = 0.45)
+    daily-water-limit = 4 litres
+
+GrowingZone tomato-row
+    crop = tomatoes
+    target-moisture-range = (low = 0.40, high = 0.55)
+    daily-water-limit = 12 litres
+
+CONST growing-zones = (basil-bed, tomato-row)
+
+MODULE greenhouse-control
+LIFETIME greenhouse-control
+EXTERNAL soil-sensor
+EXTERNAL irrigation-pump
+EXTERNAL irrigation-valve
+EXTERNAL vent-actuator
+EXTERNAL heater
+EXTERNAL operator-console
+
+CONST vent-opening-temperature = 24   # degrees C, greenhouse air
+CONST heating-target = 20             # degrees C
+CONST critical-temperature = 35       # degrees C, plants are at risk above this
+CONST safe-temperature = 30           # degrees C, hysteresis below critical
+CONST scan-interval = 5min
+CONST irrigation-timeout = 10min
+
+STATE air-temperature = none
+STATE emergency = false
+
+DERIVE ventilation-needed = air-temperature exists
+    AND air-temperature is above vent-opening-temperature
+DERIVE heating-needed = air-temperature exists
+    AND air-temperature is below heating-target
+    AND NOT emergency
+    AND NOT ventilation-needed
+
+# ---- Fast safety path: push. Readings arrive as a stream; react per reading. ----
+
+STREAM air-temperature-readings
+
+WHEN air-temperature-readings emits value
+    SET air-temperature = value
+    IF value is above critical-temperature AND NOT emergency
+        emergency-response()
+    IF value <= safe-temperature AND emergency is true
+        SET emergency = false
+# The stream is the fast path; ventilation and heating below react to state.
+
+# ---- Slow agronomic path: pull. Poll each zone on a fixed cadence. ----
+
+EVERY scan-interval
+    START scan-irrigation-needs WITH First PER greenhouse-control
+
+ASYNC ACTION scan-irrigation-needs
+    FOR EACH zone in growing-zones
+        IF zone.fault is not none
+            CONTINUE
+        LET outcome = AWAIT read-zone-moisture(zone)
+        MATCH outcome
+            plausible(value):
+                zone.record-reading(value)
+                IF below-target(zone, value) AND NOT emergency AND zone.fault is none
+                    START irrigate(zone) AS irrigation-run
+                        WITH First
+                        WITH Timeout(irrigation-timeout)
+                        PER irrigation-pump
+            implausible(raw):
+                raise-sensor-fault(zone)
+            sensor-unavailable:
+                raise-sensor-fault(zone)
+
+SYNC COMPUTE below-target(zone, moisture)
+    RETURN moisture is below zone.target-moisture-range.low
+
+ASYNC READ read-zone-moisture(zone)
+    RETURNS plausible(value), implausible(raw), sensor-unavailable
+    RETURN AWAIT soil-sensor.read(zone)
+        # a raw value is classified against the plausible range; calibration is UNSPECIFIED
+
+# ---- Irrigation: an irreversible, cumulative action. ----
+
+ASYNC ACTION irrigate(zone)
+    STOP IF emergency OR zone.fault is not none
+    irrigation-valve.open(zone)
+    WHILE zone.soil-moisture is below zone.target-moisture-range.low
+        LET outcome = AWAIT read-zone-moisture(zone)
+        MATCH outcome
+            plausible(value):
+                zone.record-reading(value)
+                AWAIT 2s
+            implausible(raw):
+                raise-sensor-fault(zone)
+                STOP
+            sensor-unavailable:
+                raise-sensor-fault(zone)
+                STOP
+    FINALLY
+        irrigation-valve.close(zone)
+        record the applied volume against the zone daily total
+# The valve is closed on every path, but water already pumped cannot be recalled.
+
+# ---- Outcome model: the terminal state of one irrigation run. ----
+
+WHEN irrigation-run FINISHES WITH success
+    record completion without assuming the target was reached
+WHEN irrigation-run FINISHES WITH failure
+    START alarm(pump-or-valve-fault)
+WHEN irrigation-run FINISHES WITH cancelled
+    # CANCEL or Timeout invalidates the continuation, not the water already applied
+    leave the zone to the next scan; the recorded volume stands
+
+# ---- Sensor integrity: fail-safe direction. ----
+
+SYNC ACTION raise-sensor-fault(zone)
+    zone.raise-fault()
+    CANCEL unfinished irrigation for zone PER irrigation-pump
+    START alarm(sensor-fault)
+
+WHEN operator-console emits fault-acknowledged(zone)
+    START re-validate-sensor(zone)
+
+ASYNC ACTION re-validate-sensor(zone)
+    LET ok = AWAIT soil-sensor.self-test(zone)
+    IF ok
+        zone.clear-fault()
+    OTHERWISE
+        START alarm(re-validation-failed)
+# The zone stays faulted, and is not irrigated, until its sensor re-validates.
+
+# ---- Climate: slow reactions to derived conditions. ----
+
+WHEN ventilation-needed BECOMES true
+    vent-actuator.open()
+WHEN ventilation-needed BECOMES false
+    vent-actuator.close()
+
+WHEN heating-needed BECOMES true
+    heater.run(heating-target)
+WHEN heating-needed BECOMES false
+    heater.stop()
+
+# ---- Emergency: a critical reading stops irrigation and sheds heat. ----
+
+SYNC ACTION emergency-response
+    SET emergency = true
+    CANCEL every unfinished irrigate PER irrigation-pump
+    vent-actuator.open()
+    heater.stop()
+    START alarm(critical-temperature)
+
+ASYNC ACTION alarm(kind)
+    notify the alarm system
+    record (kind, current time)
+
+# ---- Contracts ----
+
+REQUIRE every growing zone is served by one soil sensor and one irrigation valve
+ASSUME ventilation opens when the controller loses power
+ASSUME a failed irrigation valve closes and stops water flow
+ASSUME each valve meters actual delivery and cuts off at the zone daily limit
+REQUIRE emergency and fault checks are indivisible with opening the valve
+REQUIRE cancellation and timeout close the valve and record delivered volume before pump reuse
+GUARANTEE no irrigation is started from an implausible or unavailable reading
+GUARANTEE a faulted zone is not irrigated until its sensor is re-validated
+GUARANTEE the heater is stopped whenever emergency is true
+INVARIANT daily applied water for a zone never exceeds the zone daily-water-limit
+FORBID irrigating from an implausible or unavailable reading
+FORBID treating a cancelled or timed-out irrigation as proof that no water was applied
+FORBID suspending ventilation while emergency is true
+PREFER under-watering to over-watering when sensor confidence is low
+PREFER passive heating from suitable outside air OVER running the heater
+OPTIMIZE water use ONLY IF no zone falls below its target-moisture-range
+    for longer than the crop tolerance
+NOT GUARANTEED a cancelled irrigation applied less than its full planned volume
+NOT GUARANTEED the greenhouse air stays below critical-temperature in a
+    sustained heat event
+CONSEQUENCE a cancelled or timed-out irrigation may have applied part of its
+    planned volume
+CONSEQUENCE a faulted zone receives no automatic irrigation until re-validated,
+    so it may dry below its target
+UNSPECIFIED plant physiology, crop models and moisture-target derivation
+UNSPECIFIED the control algorithm and irrigation-volume calculation
+UNSPECIFIED sensor hardware, calibration and failure modes
+UNSPECIFIED mechanisms for metering and enforcing the daily limit
+UNRESOLVED stream backpressure, reading order and behaviour when readings arrive
+    faster than the controller can react
+UNRESOLVED whether a sustained sensor fault escalates to a manual-irrigation alert
+
+# ---- Observation and stress tests ----
+
+Monitor water-accountability
+    WHEN irrigation-run FINISHES WITH success OR failure OR cancelled
+        expect: the applied volume for the run is recorded against the zone daily total
+
+Monitor sensor-safety
+    WHEN a reading is implausible OR sensor-unavailable
+        expect: the zone is faulted before its next irrigation decision
+
+Scenario sensor-lies-low
+    given: a soil sensor reports implausibly low moisture for tomato-row
+    steps: the scan reads the implausible value
+    expect: the zone is faulted, no irrigation starts, and the alarm is raised
+
+Scenario cancel-mid-irrigation
+    given: tomato-row is being irrigated
+    steps: a critical-temperature reading arrives and cancels the irrigation
+    expect: the valve closes, the applied volume is recorded, and the water is
+        not un-applied
+
+Scenario heat-hysteresis
+    given: emergency was declared above critical-temperature and the air is cooling
+    steps: readings pass safe-temperature from above
+    expect: the emergency is cleared only at or below safe-temperature, not above

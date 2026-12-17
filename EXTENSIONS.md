@@ -1,6 +1,6 @@
 # Extension model and reusable behavioural vocabulary
 
-*v0.2.0-draft · Experimental semantics*
+*v0.2.1 · Experimental semantics*
 
 ## 1. Language ownership
 
