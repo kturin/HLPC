@@ -1,0 +1,104 @@
+# Working architecture: parser and semantic editor with AI review and saving.
+MODULE intent-editor(document-id, initial-document)
+LIFETIME editor-session
+EXTERNAL storage
+EXTERNAL review-service
+STATE text = initial-document.text
+STATE revision = 0
+STATE saved-revision = 0
+STATE remote-version = initial-document.version
+STATE analysis = none
+STATE suggestions = []
+STATE save-status = idle
+STATE review-status = idle
+DERIVE dirty = revision != saved-revision
+DERIVE current-analysis = analysis IF analysis.revision is revision OTHERWISE none
+DERIVE can-save = dirty AND save-status is not conflict
+
+SYNC COMPUTE tokenize(text)
+    RETURN lexical tokens preserving source ranges
+SYNC COMPUTE parse(tokens)
+    RETURN fault-tolerant indentation-based statement tree
+ASYNC COMPUTE analyze(snapshot)
+    LET tree = parse(tokenize(snapshot.text))
+    resolve symbols and classify highlights and diagnostics
+    RETURN analysis tagged with snapshot.revision
+    OPTIMIZE by reusing unchanged subtrees
+    GUARANTEE incremental result equals full analysis
+    FORBID treating unrecognized prose as a syntax error
+
+SYNC READ capture-snapshot
+    RETURN atomic snapshot(text, revision)
+SYNC ACTION replace-text(new-text)
+    ATOMIC WITHIN editor-session
+        SET text = new-text
+        SET revision = revision + 1
+        SET suggestions = []
+        SET review-status = idle
+
+ASYNC ACTION persist(snapshot, expected-version)
+    RETURN AWAIT storage.write(document-id, snapshot.text, expected-version)
+        WITH Retry(transient-failure, same logical write identity)
+    GUARANTEE version check and write are one atomic storage operation
+    RETURNS saved(new-version), conflict, unavailable, unknown
+
+ASYNC ACTION request-review(snapshot)
+    REQUIRE user consent to transmit document
+    RETURN stream of suggestions from review-service
+        WITH Timeout(30s without emissions)
+
+Input editor
+    DERIVE content = text
+    DERIVE highlights = current-analysis.highlights IF current-analysis exists OTHERWISE []
+Button save-button
+    DERIVE enabled = can-save
+Button review-button
+    DERIVE enabled = text is not empty AND current-analysis exists
+
+WHEN editor.edited WITH new-text
+    replace-text(new-text)
+WHEN editor-session begins OR revision CHANGES
+    CANCEL review-document
+    START refresh-analysis(capture-snapshot())
+        WITH Latest
+        WITH Debounce(150ms)
+        PER editor-session
+WHEN review-button.clicked
+    START review-document(capture-snapshot()) WITH Latest PER editor-session
+WHEN save-button.clicked OR every 10s WHILE can-save
+    START save-document WITH Queue PER editor-session
+
+ASYNC ACTION refresh-analysis(snapshot)
+    LET result = AWAIT analyze(snapshot)
+    SET analysis = result IF result.revision is revision
+ASYNC ACTION review-document(snapshot)
+    SET suggestions = []
+    SET review-status = pending
+    LET stream = AWAIT request-review(snapshot)
+    FOR EACH suggestion emitted by stream
+        STOP IF snapshot.revision != revision
+        suggestions.append(suggestion tagged with snapshot.revision)
+    SET review-status = complete
+    ON FAILURE SET review-status = failure
+ASYNC ACTION save-document
+    STOP IF NOT can-save
+    LET snapshot = capture-snapshot()
+    SET save-status = pending
+    MATCH AWAIT persist(snapshot, remote-version)
+        saved(version):
+            ATOMIC WITHIN editor-session
+                SET saved-revision = snapshot.revision
+                SET remote-version = version
+                SET save-status = idle
+        conflict: SET save-status = conflict
+        unknown: reconcile logical write identity before next write
+        unavailable: SET save-status = failure
+
+INVARIANT visible highlights belong to current document revision
+GUARANTEE superseded work cannot publish stale results
+GUARANTEE closing editor-session invalidates local continuations
+FORBID blocking editor interaction during analysis
+FORBID automatic overwrite of conflicting remote changes
+FORBID executing operations described in HLPC source
+UNRESOLVED conflict-resolution UI and precise streaming failure semantics
+UNSPECIFIED implementation language, editor framework and cache structure

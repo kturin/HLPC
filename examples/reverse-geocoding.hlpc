@@ -1,0 +1,57 @@
+MODULE reverse-geocoding
+LIFETIME map-session
+EXTERNAL geo-api
+STATE location = none
+STATE revision = 0
+STATE result = none
+STATE lookup-status = idle
+DERIVE address = result.address IF result.revision is revision OTHERWISE none
+
+SYNC COMPUTE valid(location)
+    RETURN location exists AND location.latitude is between -90 and 90
+        AND location.longitude is between -180 and 180
+
+ASYNC READ reverse-geocode(location)
+    RETURN AWAIT geo-api.resolve(location)
+        WITH Timeout(5s)
+
+Input coordinates
+Button retry
+    DERIVE enabled = valid(location) AND lookup-status is failure
+Panel address-panel
+    DERIVE content = address
+
+WHEN coordinates.value CHANGES TO value
+    ATOMIC WITHIN map-session
+        SET location = value
+        SET revision = revision + 1
+        SET result = none
+        SET lookup-status = idle
+    START resolve(location, revision)
+        WITH Latest
+        WITH Debounce(300ms)
+        PER map-session
+
+WHEN retry.clicked IF retry.enabled
+    START resolve(location, revision)
+        WITH Latest
+        PER map-session
+
+ASYNC ACTION resolve(requested-location, requested-revision)
+    STOP IF NOT valid(requested-location)
+    SET lookup-status = pending
+    LET outcome = AWAIT reverse-geocode(requested-location)
+    STOP IF requested-revision != revision
+    MATCH outcome
+        found(value):
+            ATOMIC WITHIN map-session
+                SET result = (revision = requested-revision, address = value)
+                SET lookup-status = success
+        OTHERWISE:
+            SET lookup-status = failure
+
+INVARIANT displayed address belongs to current revision OR is absent
+GUARANTEE new coordinates immediately invalidate older invocations
+    including during debounce, even if the new coordinates are invalid
+GUARANTEE superseded invocations cannot publish any status or result
+UNSPECIFIED map provider, cache and presentation

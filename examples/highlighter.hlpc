@@ -1,0 +1,79 @@
+# Low-level design fragment for tolerant HLPC semantic highlighting.
+MODULE hlpc-highlighter
+TYPE token = (text, kind, source-range)
+TYPE analysis = (revision, tokens, tree, symbols, highlights, diagnostics)
+CONST reserved-vocabulary = language reference vocabulary
+STATE document-analysis PER document-id
+
+SYNC COMPUTE tokenize(text)
+    STATE cursor = 0
+    LET tokens = []
+    WHILE cursor < text.length
+        MATCH first applicable pattern at cursor
+            newline: recognize line-break
+            whitespace: recognize whitespace
+            comment marker outside string: consume until line end as comment
+            opening quote: consume string respecting escapes
+            numeric literal: recognize number or duration
+            identifier: consume identifier and recognize reserved form if applicable
+            known operator or punctuation: consume longest applicable form
+            OTHERWISE: consume one character as unclassified
+        tokens.append(recognized token with original source range)
+        SET cursor = end of consumed range
+    RETURN tokens
+
+SYNC COMPUTE parse(tokens)
+    LET root = synthetic module
+    LET parents = stack containing root
+    FOR EACH significant source line in order
+        LET depth = visual width of leading whitespace
+        IF line continues previous expression
+            attach continuation to previous statement
+            CONTINUE
+        WHILE parents.top is not root AND depth <= parents.top.indentation
+            parents.pop()
+        IF line is nested under previous statement
+            parents.push(previous statement IF not already top)
+        LET statement = classify leading construct OR informal statement
+        attach statement to parents.top
+        preserve unexpected nesting and annotate uncertainty
+    RETURN root
+
+SYNC COMPUTE resolve-symbols(tree)
+    collect declarations and lexical scopes
+    resolve potential references against nearest visible declarations
+    annotate known operation effects, values and extension concepts
+    preserve unresolved prose without treating it as invalid syntax
+    RETURN symbol annotations
+
+ASYNC COMPUTE analyze(snapshot, previous-analysis)
+    LET tokens = tokenize(snapshot.text)
+    LET tree = parse(tokens)
+    LET symbols = resolve-symbols(tree)
+    RETURN analysis with semantic highlights and conservative diagnostics
+    OPTIMIZE by reusing unaffected tokens and subtrees
+        ONLY IF source ranges and context remain valid
+    GUARANTEE incremental analysis equals complete analysis
+
+WHEN document text CHANGES OR document opens
+    invalidate previous decorations immediately
+    START refresh(document.snapshot) WITH Latest WITH Debounce(50ms) PER document-id
+
+ASYNC ACTION refresh(snapshot)
+    LET result = AWAIT analyze(snapshot, document-analysis)
+    STOP IF document is closed OR snapshot.revision != document.revision
+    ATOMIC WITHIN document-session
+        SET document-analysis = result
+        publish-highlights(result.highlights)
+        publish-diagnostics(result.diagnostics)
+
+WHEN document closes
+    CANCEL refresh for document
+    release document analysis
+
+GUARANTEE incomplete statements remain highlightable
+GUARANTEE stale results cannot publish
+FORBID treating unknown natural-language words as syntax errors
+FORBID executing described operations
+UNSPECIFIED editor API, implementation language and parsing library
+UNRESOLVED formal prose boundary and expression-continuation grammar

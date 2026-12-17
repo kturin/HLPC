@@ -1,0 +1,50 @@
+# Explanatory HLPC — simplified browser model, not a normative WHATWG/ECMAScript spec.
+MODULE browser-event-loop
+STATE task-queues PER task-source
+STATE microtasks = FIFO queue
+STATE checkpoint-running = false
+
+SYNC ACTION perform-microtask-checkpoint
+    STOP IF checkpoint-running OR execution stack is not empty
+    SET checkpoint-running = true
+    WHILE microtasks is not empty
+        LET job = microtasks.remove-first()
+        invoke(job)
+    perform host checkpoint cleanup
+    SET checkpoint-running = false
+
+WHEN host reaches a script-cleanup checkpoint
+    perform-microtask-checkpoint()
+
+WHEN external timer or input becomes eligible
+    enqueue corresponding task into appropriate task-source queue
+
+WHEN promise reaction becomes ready
+    microtasks.append(reaction)
+
+WHEN JavaScript async function is invoked
+    execute body synchronously until suspension, return or exception
+    return its result promise to caller
+
+WHEN JavaScript await is encountered
+    register continuation as reaction to normalized promise
+    suspend current async-function context and yield to caller
+
+# Informal loop description; domain operations are lowercase.
+WHILE agent remains active
+    invoke first runnable task from host-selected queue IF available
+    perform-microtask-checkpoint()
+    AWAIT host work IF no runnable tasks, microtasks or due host work exist
+
+WHEN host schedules rendering update
+    enqueue rendering work under host scheduling policy
+
+GUARANTEE synchronous execution is not preempted by independently scheduled JS
+GUARANTEE microtask draining includes newly enqueued microtasks
+GUARANTEE JavaScript await defers continuation
+NOT GUARANTEED global FIFO ordering between task sources
+NOT GUARANTEED exact timer execution time
+NOT GUARANTEED rendering between tasks
+NOT GUARANTEED async implies parallel or non-blocking work
+CONSEQUENCE endlessly replenished microtasks can starve subsequent tasks
+UNSPECIFIED engine internals and host-specific scheduling optimizations

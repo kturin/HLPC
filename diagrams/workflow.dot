@@ -1,0 +1,12 @@
+digraph HLPC {
+graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontcolor="#172b3a"];
+node [shape=box, style="rounded,filled", fillcolor="#f1f5f7", color="#a6b8c2", penwidth=1.2, fontname="DejaVu Sans", fontsize=12, fontcolor="#172b3a", margin="0.18,0.12"];
+edge [color="#718795", fontname="DejaVu Sans", fontsize=10, fontcolor="#405b6a", arrowsize=.75];
+rankdir=TB;
+a [label="Human + agent\nExpress intent",fillcolor="#f1f5f7"];
+b [label="HLPC artifact\nPartial or complete; selectively precise",fillcolor="#d8efeb",color="#39877b",penwidth=2];
+c [label="Review intent\nAssumptions · gaps · contradictions"];
+a->b->c;c->b [label="refine",constraint=false];
+{rank=same;d;e;} d [label="Implementation agent\nGenerate or modify software",fillcolor="#e4edf7"];e [label="Independent review / test agent\nDerive scenarios from intent",fillcolor="#e4edf7"]; c->{d e};
+f [label="Compare observable behaviour\nagainst expressed commitments",fillcolor="#d8efeb"];{d e}->f; f->b [label="reconcile / revise",constraint=false];
+}

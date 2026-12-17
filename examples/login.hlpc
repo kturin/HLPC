@@ -1,0 +1,42 @@
+# Reactive form: local behaviour, not a complete authentication/security design.
+MODULE login
+STATE name = ""
+STATE password = ""
+STATE status = idle
+DERIVE credentials-valid = name is not empty AND is-valid-password(password)
+DERIVE can-login = credentials-valid AND status is not pending
+
+Input name-field
+Input password-field
+    mask-value = true
+Button login-button
+    DERIVE enabled = can-login
+Alert name-empty
+    DERIVE visible = name is empty
+Alert password-invalid
+    DERIVE visible = NOT is-valid-password(password)
+Alert authentication-failed
+    DERIVE visible = status is failure
+
+WHEN name-field.value CHANGES TO value
+    SET name = value
+WHEN password-field.value CHANGES TO value
+    SET password = value
+WHEN login-button.clicked IF can-login
+    START login(name, password)
+        WITH First
+        PER login-session
+
+ASYNC ACTION login(name, password)
+    SET status = pending
+    MATCH AWAIT authenticate(name, password)
+        authenticated(session):
+            establish-session(session)
+            SET password = ""
+            navigate-to-authenticated-view()
+            SET status = success
+        OTHERWISE:
+            SET status = failure
+
+FORBID logging or persisting raw credentials
+UNSPECIFIED authentication protocol and password-policy details

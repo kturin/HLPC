@@ -1,0 +1,363 @@
+# HLPC draft language reference
+
+**v0.2.0-draft · Semantic reference, not a mandatory formal grammar**
+
+This document describes a working interpretation of HLPC. The operation family, separation of domain vocabulary, and main consolidation decisions are endorsed. Detailed semantics below are provisional where not already settled. Normative-sounding sentences define the proposed interpretation of this draft, not a released standard. An HLPC document need not use any particular subset of these constructs.
+
+## 1. Notation and boundaries
+
+| Form | Working convention |
+|---|---|
+| `UPPERCASE` | Language-owned construct or grammatical connector |
+| `PascalCase` | User-defined or reusable extension concept |
+| `kebab-case` | Application identifier: operation, property, event, module |
+| `lowercase prose` | Contextual expression or informal description |
+| `# comment` | Commentary outside intended operational semantics |
+| Indentation | Nested scope or continuation of a statement |
+| `operation(args)` | Explicit invocation; parentheses may be omitted where obvious |
+| `object.property` | Reference to a member of an abstraction |
+
+Use familiar numbers, durations, quoted strings, tuples, collection literals and comparison operators. Do not require syntactic detail that adds no meaning. Lowercase words such as `is`, `exists`, `pending`, `none` or `success` may be ordinary contextual expressions or values; they are not uppercase reserved constructs merely by appearing frequently.
+
+### 1.1 Formality is local
+
+```hlpc
+SYNC COMPUTE is-valid-location(location)
+    RETURN location exists AND latitude is between -90 and 90
+        AND longitude is between -180 and 180
+
+ASYNC READ reverse-geocode(location)
+    RETURN a human-readable address for location
+```
+
+The first declaration combines structured logic with contextual expressions; the second delegates an entire algorithm. Both are legitimate. The semantics of `RETURN` do not turn an informal description into a formal algorithm. Unknown prose is not a syntax error. The draft does not yet specify escaping, explicit informal spans, line continuation, operator precedence or all lexical boundaries. A reader must flag a material ambiguity instead of silently choosing a meaning.
+
+## 2. Candidate semantic kernel
+
+The following inventory has **52 candidate semantic constructs**, counting each compound construct as one. This is a working core, not a finalized reserved-word list. Connectors and standard policies are accounted for separately; domain concepts are never uppercase primitives simply because they are widely used.
+
+### Structure (6)
+
+| Construct | Intended meaning |
+|---|---|
+| `MODULE` | Group related intent in a named boundary. |
+| `DEFINE` | Describe a reusable concept and its semantic contract; experimental. |
+| `TYPE` | Describe a value's shape or possible alternatives. |
+| `EXTERNAL` | Identify a dependency outside the current boundary. |
+| `LIFETIME` | Specify temporal ownership of state, handlers and operations. |
+| `PER` | Scope state, a policy or a guarantee independently by a key. |
+
+### Values (5)
+
+| Construct | Intended meaning |
+|---|---|
+| `CONST` | Declare an immutable value or binding. |
+| `STATE` | Declare mutable state persistent within its lifetime. |
+| `LET` | Capture a local value at an execution point. |
+| `SET` | Update a mutable value. |
+| `DERIVE` | Establish a persistent relationship between values. |
+
+### Operations (5)
+
+| Construct | Intended meaning |
+|---|---|
+| `COMPUTE` | Deterministic, effect-free computation relative to its boundary. |
+| `READ` | Obtain information without relevant observable mutation. |
+| `ACTION` | Operation permitted to cause observable effects. |
+| `SYNC` | Synchronous completion contract. |
+| `ASYNC` | Asynchronous completion contract, independent of effects. |
+
+### Reactivity (6)
+
+| Construct | Intended meaning |
+|---|---|
+| `EVENT` | Discrete occurrence with optional payload. |
+| `STREAM` | Sequence of emissions over time. |
+| `EMIT` | Produce an event or stream value. |
+| `WHEN` | React to an occurrence, with lifetime determined by context. |
+| `CHANGES` | Detect a transition between distinct values. |
+| `BECOMES` | Detect entry into a condition or named state. |
+
+### Execution (6)
+
+| Construct | Intended meaning |
+|---|---|
+| `START` | Initiate work without awaiting its outcome. |
+| `AWAIT` | Hold the current continuation until a temporal dependency is satisfied. |
+| `CANCEL` | Invalidate logical work within a stated scope. |
+| `FINISHES` | Observe a terminal logical outcome. |
+| `FINALLY` | Define cleanup associated with termination. |
+| `ATOMIC` | Establish observable indivisibility within a stated boundary. |
+
+### Control flow (10)
+
+| Construct | Intended meaning |
+|---|---|
+| `IF` | Evaluate a condition at the current execution point. |
+| `OTHERWISE` | Fallback branch or value. |
+| `MATCH` | Select an applicable pattern or outcome. |
+| `WHILE` | Repeat or maintain applicability while a condition holds. |
+| `UNTIL` | Establish a condition terminating a behaviour or wait. |
+| `FOR EACH` | Apply behaviour to successive collection members or emissions. |
+| `STOP` | Terminate the current operation or execution block without a result. |
+| `CONTINUE` | Skip the rest of the current iteration. |
+| `RETURN` | Complete an operation with a value or outcome. |
+| `RETURNS` | Declare a result contract. |
+
+### Time (3)
+
+| Construct | Intended meaning |
+|---|---|
+| `BEFORE` | Establish temporal precedence. |
+| `AFTER` | Establish succession or delay. |
+| `EVERY` | Establish periodic behaviour. |
+
+### Contracts (4)
+
+| Construct | Intended meaning |
+|---|---|
+| `REQUIRE` | Establish a mandatory condition or prerequisite. |
+| `GUARANTEE` | Impose a behavioural obligation on the specified component. |
+| `INVARIANT` | Require a property to hold throughout a defined observation scope. |
+| `FORBID` | Explicitly exclude a behaviour or state. |
+
+### Intent and knowledge (7)
+
+| Construct | Intended meaning |
+|---|---|
+| `ASSUME` | Identify a proposition relied on, subject to validation. |
+| `PREFER` | Express a desirable but nonmandatory choice. |
+| `UNSPECIFIED` | Explicitly delegate a decision within other constraints. |
+| `UNRESOLVED` | Identify a decision that has not been made. |
+| `NOT GUARANTEED` | Establish that consumers must not rely on a property. |
+| `CONSEQUENCE` | Assert something intended to follow from expressed behaviour. |
+| `OPTIMIZE` | Express an optimization objective or permissible strategy. |
+
+### 2.1 Grammatical composition (working)
+
+`AND`, `OR`, `NOT`, `ANY OF`, `ALL OF`, `NONE OF`, `FIRST OF`, `WHERE`, `AS`, `WITH`, `FROM`, `TO`, `ON`, `ONLY IF`, `UNLESS` are useful connectors, not separate fundamental behavioural concepts. Equality, membership and ranges may be expressed through familiar mathematical notation or readable prose. Connectors with natural-language overlap are contextual; a full grammar is not yet fixed. `ON FAILURE` is an illustrative outcome-handler form, with exact exceptional-outcome semantics open.
+
+## 3. Boundaries, ownership and values
+
+```hlpc
+MODULE checkout-session(checkout-id)
+LIFETIME browser-session
+EXTERNAL checkout-server
+TYPE quote = (id, total, currency)
+CONST refresh-interval = 3s
+STATE checkout = none
+STATE submitting = false
+DERIVE can-submit = checkout exists AND NOT submitting
+```
+
+A module is a semantic grouping, not a deployment unit or runtime class. Lifetimes may be lexical, logical or environmental. `PER` establishes independent keys, not a particular storage mechanism. State persistence across a process or machine failure is an additional contract, not implied by `STATE`.
+
+```hlpc
+LET snapshot = capture-snapshot()
+SET revision = revision + 1
+DERIVE dirty = revision != saved-revision
+```
+
+`LET` captures a value; `SET` changes one; `DERIVE` declares a continuously applicable relationship without specifying when or how it is evaluated. Whether a captured object is copied, referenced or immutable is not inferred when that distinction matters. `CONST` deep immutability and reference aliasing are open. Local mutable temporaries can be declared with `STATE` or explicitly described; the exact lexical rules are open. A derived property is not independently writable in this draft. Cyclic dependencies require explicit resolution or a diagnostic.
+
+## 4. Operations: effects and time
+
+![Effect and completion axes](diagrams/effects.svg)
+
+| Contract | Mutable environmental reads | Observable effects | Deterministic for same inputs |
+|---|---|---|---|
+| `COMPUTE` | No | No | Yes, for declared outcomes and fixed context |
+| `READ` | Allowed | No, within relevant boundary | Not necessarily |
+| `ACTION` | Allowed | Allowed, not required | Not necessarily |
+
+`SYNC` means completion in the initiating execution before control proceeds. `ASYNC` means completion may be observed separately from initiation; it does not by itself guarantee a worker, parallelism, responsiveness or even a yield before every possible completion. Omitting the modifier leaves timing unconstrained unless context establishes it. These are behavioural contracts, not language-specific calling conventions.
+
+```hlpc
+SYNC COMPUTE calculate-total(items)
+    RETURN sum of item totals
+
+SYNC READ capture-cart
+    RETURN atomic snapshot of shopping-cart
+
+ASYNC READ fetch-cart(id)
+    RETURN AWAIT storage.read(id)
+
+SYNC ACTION replace-cart(items)
+    SET shopping-cart = items
+
+ASYNC ACTION persist-cart(cart)
+    RETURN AWAIT storage.write(cart)
+```
+
+Purity concerns externally observable semantics, not the use of local mutation. A `COMPUTE` may use local scratch structures. It may not read mutable environmental state or cause relevant effects through a nested call. A `READ` may consult mutable state; incidental logging, quota consumption or cache updates are only outside its contract if explicitly irrelevant to the abstraction. If those effects matter, expose them or use `ACTION`. Computations with hidden clocks or randomness are not deterministic unless these inputs are supplied or the intent states a different contract.
+
+`RETURNS` states possible outcomes; `RETURN` specifies actual behaviour. Domain outcomes (e.g. invalid credentials) are distinct from transport errors, unexpected failure and cancellation. A contract should identify which distinction matters; the complete outcome algebra remains open.
+
+## 5. Control, relationships and events
+
+```hlpc
+IF credentials-valid
+    START authenticate(credentials)
+OTHERWISE
+    show-invalid-credentials()
+
+MATCH result
+    found(address): SET current-address = address
+    not-found: SET current-address = none
+    OTHERWISE: display-failure(result)
+
+WHILE queue is not empty
+    LET item = queue.remove-first()
+    process(item)
+```
+
+Ordinary collection and domain operations are expressed as named calls. A block `WHILE` repeats; a temporal modifier `WHILE` limits applicability. Neither implies polling, automatic yielding or cancellation of already running operations. `UNTIL` terminates the indicated behaviour; whether a loop tests before its first iteration is a remaining grammar question when not obvious.
+
+### 5.1 Pull and push
+
+![Value and event models](diagrams/reactivity.svg)
+
+`STATE`, `DERIVE`, `COMPUTE` and `READ` express values and their relationships. A value can be inspected whenever needed. `EVENT`, `STREAM`, `EMIT` and `WHEN` express occurrences and their consequences. A state may persist; an event is an occurrence, not a boolean latch. An event does not imply replay or buffering.
+
+```hlpc
+EVENT location-selected(location)
+STREAM gps-positions
+STATE location = none
+DERIVE location-valid = is-valid-location(location)
+
+WHEN location-selected(value)
+    SET location = value
+
+WHEN gps-positions emits value
+    EMIT location-selected(value)
+
+WHEN location CHANGES
+    START resolve-address(location)
+```
+
+`WHEN value CHANGES` observes a distinct transition; `WHEN condition BECOMES true` observes a false-to-true transition. Initial delivery, equality, event order, buffering and reentrancy are not implied. `FOR EACH value emitted by stream` is a working prose composition for stream consumption. Backpressure, replay, error and completion policies must be specified when relevant.
+
+## 6. Temporal and concurrent behaviour
+
+### 6.1 Starting versus awaiting
+
+```hlpc
+START synchronize()
+LET result = AWAIT synchronize()
+START synchronize() AFTER 5s
+START synchronize() WHEN connected BECOMES true
+
+WHEN connected BECOMES true
+    START synchronize()
+
+EVERY 30s WHILE connected
+    START synchronize()
+```
+
+Working distinction: a leading `WHEN` establishes a handler active for its declared lifetime; a trailing `WHEN` on `START` registers a one-shot deferred invocation. A handler can run again; a registered invocation runs at most once. Argument capture, clock origin, simultaneous triggers and precise periodic scheduling remain open. No implicit overlap policy is assumed by this draft.
+
+### 6.2 Temporal dependencies
+
+| Expression | Working meaning |
+|---|---|
+| `AWAIT operation(args)` | Initiate and await the operation's outcome. |
+| `AWAIT event` | Await a subsequent occurrence; no implicit replay. |
+| `AWAIT UNTIL condition` | Proceed when the condition is true, immediately if already true. |
+| `AWAIT 500ms` | Proceed no earlier than the indicated elapsed duration. |
+| `AWAIT ALL OF (...)` | Await all specified dependencies. |
+| `AWAIT ANY OF (...)` | Await at least one dependency; losing work is not implicitly cancelled. |
+| `AWAIT invocation FINISHES` | Await terminal logical completion of identified work. |
+
+`AWAIT` constrains a continuation, not a physical thread. Blocking or nonblocking execution, fairness, time accuracy and cancellation propagation are independent promises. Race handling between registering an event wait and event delivery is not yet defined.
+
+### 6.3 Completion, cancellation and cleanup
+
+![Invocation lifecycle](diagrams/lifecycle.svg)
+
+`FINISHES` covers success, failure and cancellation of an accepted logical invocation. Illustrative forms:
+
+```hlpc
+START upload(file) AS upload-attempt
+
+WHEN upload-attempt FINISHES WITH success(result)
+    display-result(result)
+
+WHEN upload-attempt FINISHES WITH failure(error)
+    display-error(error)
+
+WHEN upload-attempt FINISHES WITH cancelled
+    display-cancelled()
+```
+
+`CANCEL` invalidates ordinary future continuation/publication within its stated scope. It does not automatically terminate physical work, roll back already committed state, revoke an external request or reverse payment. A business cancellation is a domain action. `FINALLY` expresses termination cleanup; exact cleanup rights after cancellation need refinement. Until then, explicitly constrain cleanup to invocation-owned resources and forbid stale updates to shared state when necessary.
+
+### 6.4 Invocation policies
+
+![Concurrency policy comparison](diagrams/policies.svg)
+
+Policies describe invocation acceptance, ordering, overlap, timing, reuse and identity. They are separate from an operation's effect and timing contract. This draft uses extension notation as a **working choice**:
+
+```hlpc
+WHEN search-input CHANGES
+    START search(search-input)
+        WITH Latest
+        WITH Debounce(300ms)
+        PER search-session
+```
+
+Scope is crucial: a policy applied to one component need not govern another process or server. Name the shared scope when multiple trigger sites must cooperate. For the examples, `PER` on a policy names its grouping key; the complete composition and identity model remains experimental. See [EXTENSIONS.md](EXTENSIONS.md).
+
+## 7. Atomicity and state transitions
+
+```hlpc
+ATOMIC WITHIN editor-session
+    SET text = new-text
+    SET revision = revision + 1
+```
+
+`ATOMIC` means relevant observers cannot observe a partial transition within the stated boundary. It does not itself specify rollback, durability, distributed transactions or a particular isolation mechanism. State observers should see the before or after state, not the intermediate pair. Conflicting operations, failure outcomes and permitted observations require their own contracts when material. `Transaction` is a reusable extension, not a universal primitive.
+
+## 8. Contracts, intent and incomplete knowledge
+
+![Precision and semantic role](diagrams/precision.svg)
+
+```hlpc
+ASYNC ACTION withdraw(account, amount)
+    REQUIRE amount > 0
+    GUARANTEE balance decreases by amount ON successful completion
+    INVARIANT account.balance >= 0
+    FORBID duplicate debits for same withdrawal identity
+```
+
+`REQUIRE` inside an operation is normally a prerequisite imposed on caller/environment; in a module it may state a mandatory system or design condition. This is contextual in the draft. It does not automatically specify how violations are handled. `IF invalid-input ...` defines a response; a prerequisite alone does not. `GUARANTEE` specifies a property the component must supply, including postconditions and temporal obligations. `INVARIANT` is a persistent property over its declared observation scope; `FORBID` explicitly prohibits a state or behaviour. State the boundary and any environmental assumptions on which a guarantee depends.
+
+Safety (nothing prohibited happens) and liveness (something required eventually happens) are distinct. A liveness claim requires appropriate assumptions about availability, termination and fairness.
+
+```hlpc
+ASSUME provider eventually becomes available
+PREFER cached results OVER external reads
+UNSPECIFIED cache data structure
+UNRESOLVED whether stale results may be shown offline
+NOT GUARANTEED ordering between independent requests
+OPTIMIZE for frequent small edits
+    ONLY IF incremental result equals full analysis
+CONSEQUENCE continuous input may postpone a debounced lookup
+```
+
+`NOT GUARANTEED` neither prohibits a behaviour nor delegates a choice: it denies the consumer a reliance right. `CONSEQUENCE` is an assertion intended to follow from other intent, not an additional independent obligation. An agent may challenge it. `OPTIMIZE` may express a goal or permissible strategy, subordinate to mandatory guarantees. `UNSPECIFIED` delegates; `UNRESOLVED` demands a decision when the gap materially affects a requested implementation. Silence is neither automatically delegated freedom nor automatically an error.
+
+## 9. Semantic ownership
+
+![Language ownership](diagrams/ownership.svg)
+
+Prefer ordinary calls for ordinary operations. Use a reusable concept for domain vocabulary; use standardized policies where shared behavioural interpretation is beneficial. Add kernel semantics only when existing constructs cannot express the distinction equally clearly.
+
+`Button`, `Alert`, `PaymentProvider`, `Transaction`, `Monitor`, `Scenario`, `Idempotent` and `Durable` belong to extension vocabulary. `DEFINE` is the proposed means for expressing their intent. Its exact interpretation model is under design. No domain-specific uppercase vocabulary is required.
+
+## 10. Progressive refinement and conformance
+
+The same operation can be expressed as a prose outcome, a contract, a detailed algorithm or a mixture. Refinement should preserve prior commitments unless the author explicitly revises them. Two implementations are equivalent **with respect to** a stated intent and abstraction boundary if their relevant observable behaviour satisfies those commitments. They need not be identical or behave equivalently outside those commitments.
+
+An HLPC document can be valid as an expression of intent without being complete, implementable, decidable or internally fully resolved. Tooling may check recognized structural or semantic claims, flag contradictions and identify missing detail; it must not pretend that every natural-language expression can be checked formally. No runtime or compiler conformance is defined here.
+
+See [DESIGN-STATUS.md](DESIGN-STATUS.md) for unresolved semantics and [EXAMPLES.md](EXAMPLES.md) for stress tests.
