@@ -1,4 +1,4 @@
-# HLPC v0.2.1
+# HLPC v0.2.2
 # Working architecture: parser and semantic editor with AI review and saving.
 MODULE intent-editor(document-id, initial-document)
 LIFETIME editor-session

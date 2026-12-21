@@ -1,6 +1,6 @@
 # The HLPC manifesto
 
-*Founding draft · v0.2.1*
+*Founding draft · v0.2.2*
 
 ## I. The subject is intent
 

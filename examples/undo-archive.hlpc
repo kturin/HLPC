@@ -1,0 +1,53 @@
+# HLPC v0.2.2
+# Work in progress. One local inbox, no server or persistence contract yet.
+VIBE
+    I swipe through my mail on the train. Sometimes I catch the wrong message.
+    UNDO should be right there, without making me confirm every swipe.
+
+MODULE inbox
+LIFETIME one open inbox session
+ASSUME this session owns its archive state, offers and timers
+UNRESOLVED how a second session would share archive changes
+STATE archived = empty set of message identifiers
+STATE offer = none
+DERIVE undo-prompt = (offer.message, offer.ticket) IF offer exists OTHERWISE none
+
+EVENT archive-requested(message)
+EVENT undo-requested(ticket)
+ASSUME each undo request carries the ticket of the prompt tapped by the user
+ASSUME archive, undo and expiry transitions are serialized in this inbox
+
+WHEN archive-requested(message)
+    STOP IF message is in archived
+    LET ticket = a fresh identifier for this archive action
+    ATOMIC
+        add message to archived
+        SET offer = (ticket = ticket, message = message)
+    # Trial delay for this sketch.
+    START expire(ticket) AFTER 5s
+
+WHEN undo-requested(ticket)
+    ATOMIC
+        STOP IF offer is absent OR offer.ticket != ticket
+        remove offer.message from archived
+        SET offer = none
+
+ACTION expire(ticket)
+    ATOMIC
+        STOP IF offer is absent OR offer.ticket != ticket
+        SET offer = none
+
+GUARANTEE each timer captures its original ticket when scheduled
+GUARANTEE a stale timer or tap cannot dismiss a newer offer or restore a message
+GUARANTEE expiry of the current offer leaves its message archived
+GUARANTEE expiry after a successful undo cannot archive the message again
+
+VIBE Five seconds feels short if I'm reading the subject to check what I swiped.
+UNRESOLVED final delay and whether reading the prompt should pause expiry
+UNRESOLVED whether users need a history of earlier archive actions
+UNSPECIFIED prompt colour and animation
+
+Scenario archive-again
+    given: archive message A, undo it, then archive A again before the first timer fires
+    steps: the first timer fires while the second offer is visible
+    expect: A stays archived and the second offer remains available

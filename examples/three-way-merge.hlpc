@@ -1,4 +1,4 @@
-# HLPC v0.2.1
+# HLPC v0.2.2
 MODULE merge-settings
 
 # Two editors changed independent settings from the same saved snapshot.

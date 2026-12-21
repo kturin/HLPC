@@ -1,12 +1,12 @@
 # HLPC glossary
 
-*v0.2.1 · Draft quick reference*
+*v0.2.2 · Draft quick reference*
 
-This glossary gives a one-line meaning for each construct in the draft. It is a lookup aid, not a source of semantics. [SPECIFICATION.md](SPECIFICATION.md) and [EXTENSIONS.md](EXTENSIONS.md) are authoritative. If this file disagrees with them, they win, and the disagreement should be fixed here. [DESIGN-STATUS.md](DESIGN-STATUS.md) records which meanings are accepted and which are still proposals.
+This glossary gives a one-line meaning for each construct in the draft. It is a lookup aid, not a source of semantics. [SPECIFICATION.md](SPECIFICATION.md), the [extension guide](EXTENSION-GUIDE.md) and the [library references](libraries/README.md) take precedence over this glossary. [DESIGN-STATUS.md](design/DESIGN-STATUS.md) records which meanings are accepted and which are still proposals.
 
 When a construct is added, removed or changes meaning, update this file in the same change.
 
-## Kernel constructs (52 candidates)
+## Kernel constructs (53 candidates)
 
 Status of every row: candidate kernel construct in this draft, not a final reserved word.
 
@@ -48,7 +48,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `EVENT` | A discrete occurrence, optionally with a payload. |
 | `STREAM` | A sequence of emissions over time. |
 | `EMIT` | Produces an event or a stream value. |
-| `WHEN` | Reacts to an occurrence. Leading `WHEN` is a lasting handler; trailing `WHEN` on `START` runs once. |
+| `WHEN` | A leading handler can react repeatedly during its lifetime. A trailing condition on `START` allows at most one start. |
 | `CHANGES` | Detects a transition between distinct values. |
 | `BECOMES` | Detects entry into a condition or named state. |
 
@@ -56,7 +56,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 
 | Construct | Meaning |
 |---|---|
-| `START` | Begins work without waiting for its outcome. |
+| `START` | Requests work without waiting for its outcome. A condition or policy can delay or prevent its start. |
 | `AWAIT` | Holds the current continuation until a dependency is satisfied. |
 | `CANCEL` | Invalidates logical work within a stated scope. Does not undo external effects. |
 | `FINISHES` | Observes the terminal outcome of work: success, failure or cancellation. |
@@ -99,6 +99,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 
 | Construct | Meaning |
 |---|---|
+| `VIBE` | [Unrefined intent](SPECIFICATION.md#12-vibe) that guides interpretation wherever it appears. |
 | `ASSUME` | A proposition relied on, which still needs validation. |
 | `PREFER` | A desirable but optional choice. |
 | `UNSPECIFIED` | A decision deliberately delegated, within the other constraints. |
@@ -122,7 +123,9 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 
 ## Reusable vocabulary (extensions, PascalCase)
 
-These are not kernel constructs. Their notation, such as `WITH Latest`, is a working choice. See [EXTENSIONS.md](EXTENSIONS.md).
+A **built-in library** is a collection of ordinary extensions supplied with HLPC. Projects may substitute their own definitions. The [Standard Library](libraries/STANDARD.md) describes the candidate invocation policies below. Other entries illustrate reusable vocabulary across domains.
+
+These are not kernel constructs. Their notation, such as `WITH Latest`, is a working choice. See [EXTENSION-GUIDE.md](EXTENSION-GUIDE.md).
 
 | Name | Meaning |
 |---|---|
@@ -138,8 +141,23 @@ These are not kernel constructs. Their notation, such as `WITH Latest`, is a wor
 | `Cache(duration)` | Reuses earlier results while they remain valid. |
 | `Idempotent(key)` | Repeated effects with the same identity have the effect of one. |
 | `Durable` | Survives the stated kinds of failure. |
-| `Transaction` | A reusable consistency abstraction with separately stated guarantees. |
-| `Monitor`, `Scenario` | Predefined extension concepts for observation and hypothetical test cases. |
+| `DurableTransaction` | [Checkout contract](EXTENSION-GUIDE.md#3-persistence-repeatability-and-transactions) for all-or-nothing durable changes, serialization of declared conflicts and restart durability. |
+| `Monitor`, `Scenario` | Extension concepts accepted in D13 and [illustrated in the guide](EXTENSION-GUIDE.md#5-alternative-interpretation-contexts) for observation and hypothetical tests. |
+
+The [UI](libraries/UI.md) and [SQL](libraries/SQL.md) libraries propose these domain definitions.
+
+| Name | Meaning |
+|---|---|
+| `Input` | Accepts edits into a local value or reports them to the owner of bound content. |
+| `Panel` | Presents its current content while visible. |
+| `Button` | Reports activation while visible and enabled. |
+| `RadioButton(group, value)` | Represents one option in a group with at most one selection. |
+| `Checkbox` | Toggles a choice and can display a mixed state. |
+| `Select` | Tracks a single option and clears the selection if that option disappears. |
+| `Query`, `ResultSet` | A read and its successful result, which may contain zero rows. |
+| `Insert`, `Update`, `Delete` | Add, change or remove rows within a transaction. |
+| `Transaction` | Groups database changes for an all-or-nothing commit in the SQL draft. |
+| `Commit`, `RecoverCommit` | Request a commit or look up its outcome using the transaction identity. |
 
 ## Words used in the corpus but not yet in the specification's lists
 
@@ -147,5 +165,5 @@ These appear in examples or other documents but are not in the kernel table or t
 
 | Word | Where it appears | Note |
 |---|---|---|
-| `WITHIN` | `ATOMIC WITHIN`, `Transaction WITHIN` | EXTENSIONS.md calls it working notation. |
+| `WITHIN` | `ATOMIC WITHIN`, `DurableTransaction WITHIN` | EXTENSION-GUIDE.md calls it working notation. |
 | `OVER` | `PREFER ... OVER ...` in SPECIFICATION.md section 8 and preferences in the greenhouse and door examples | Proposed comparison connector for preferences. |

@@ -1,10 +1,14 @@
-# Extension model and reusable behavioural vocabulary
+# Writing and using extensions
 
-*v0.2.1 · Experimental semantics*
+*v0.2.2 · Experimental semantics*
+
+To use an existing definition, start with the [built-in libraries](libraries/README.md) or your project's definitions. To write one, choose the behaviour readers need to rely on and leave implementation choices open. The sketches below illustrate the extension mechanism.
 
 ## 1. Language ownership
 
 ![Language ownership](diagrams/ownership.svg)
+
+Projects and built-in libraries can supply extensions at the same level. The diagram groups reusable behaviours broadly. `Latest` and `Queue` govern invocations, while `Idempotent` and `Durable` describe effect and persistence contracts.
 
 The language should be able to describe reusable concepts without turning every useful concept into a reserved keyword. UI controls, transactions, monitoring, scenarios, storage and invocation policies belong to different abstraction layers. The author explicitly endorsed separating domain vocabulary from uppercase language constructs and exploring definitions in HLPC itself.
 
@@ -12,16 +16,13 @@ The language should be able to describe reusable concepts without turning every 
 
 The provisional visual convention is uppercase for language semantics, PascalCase for extensions, and kebab-case for application concepts. This draft uses PascalCase even for standard policies to test the strongest version of semantic economy. Standardizing an extension does not require making it a primitive.
 
+To substitute a definition, name the library or project definition in use and describe any difference that affects callers. For example, a queue that rejects excess jobs needs to say how the caller learns of rejection. The [library index](libraries/README.md) describes the current conventions.
+
 ## 2. Domain abstractions
 
-```hlpc
-DEFINE Button
-    STATE visible = true
-    STATE enabled = true
-    EVENT clicked
-    FORBID emitting clicked WHILE NOT enabled OR NOT visible
-    UNSPECIFIED visual representation
+Use the [UI library's Button](libraries/UI.md#button) when activation depends on visibility and availability. This instance derives both properties from the login form.
 
+```hlpc
 Button login-button
     DERIVE enabled = credentials-valid
     DERIVE visible = NOT authenticated
@@ -76,79 +77,32 @@ ASYNC ACTION fulfill-order(order-id)
 Idempotency differs from local overlap protection: repeated invocations can happen days later, on different servers, or after a crash. A key, durable identity retention, concurrency behaviour, failure handling and the precise effect must be defined when significant. Equal return values are not automatically implied.
 
 ```hlpc
-DEFINE Transaction
+DEFINE DurableTransaction
     GUARANTEE all enclosed durable changes commit OR none commit
     GUARANTEE declared conflicting operations are serialized
     GUARANTEE committed changes survive server restart
 
-Transaction WITHIN checkout-storage
+DurableTransaction WITHIN checkout-storage
     reserve-inventory(order)
     record-payment-attempt(order)
 ```
 
-This example chooses particular isolation and durability guarantees. Other transaction abstractions may choose different ones. `ATOMIC` is concerned with observation of a transition, whereas failure atomicity, conflict isolation, durability and compensation are separately expressible. A transaction cannot undo arbitrary external side effects just by enclosing them. The exact semantics of a block extension and `WITHIN` are working notation.
+The [checkout example](examples/payment-checkout.hlpc) uses this contract. The [SQL library’s Transaction](libraries/SQL.md#transaction) specifies rollback and leaves isolation open. Other transaction abstractions may choose different ones. `ATOMIC` is concerned with observation of a transition, whereas failure atomicity, conflict isolation, durability and compensation are separately expressible. A transaction cannot undo arbitrary external side effects just by enclosing them. The exact semantics of a block extension and `WITHIN` are working notation.
 
-## 4. Standard invocation policies (candidate library)
+## 4. Attach a policy to an invocation
 
-| Concept | Proposed behavioural contract | Significant parameters |
-|---|---|---|
-| `Latest` | New accepted work supersedes previous unfinished work; obsolete continuations cannot publish. | scope, acceptance time, cancellation boundary |
-| `First` | Ignore overlapping attempts while accepted invocation is unfinished. | scope, what counts as unfinished |
-| `Queue` | Accept work and begin in acceptance order, without overlap in scope. | capacity, overflow, admission, fairness |
-| `Parallel` | Permit independent invocations to overlap. | concurrency limit, result ordering |
-| `Share` | Reuse equivalent in-progress work. | equivalence key, cancellation ownership |
-| `Debounce(duration)` | Delay initiation until input has remained quiet for duration. | clock, leading/trailing edge, maximum wait |
-| `Throttle(duration)` | Limit initiation frequency. | leading/trailing edge, dropped/coalesced work |
-| `Timeout(duration)` | Bound waiting or execution at a declared boundary. | start point, outcome, external cancellation |
-| `Retry` | Repeat specified unsuccessful outcomes under a bounded policy. | attempts, backoff, identity, eligible failures |
-| `Cache(duration)` | Reuse retained results within declared validity constraints. | key, expiry, invalidation, failure policy |
-
-These policies are not a complete formal library. The following definitions illustrate an in-language route towards one.
+Use `WITH` to attach a policy. Use `PER` to identify the work that competes under that policy. For example, two export buttons for the same folder can share a queue.
 
 ```hlpc
-DEFINE First AS invocation-policy
-    WHEN invocation is attempted
-        accept invocation IF no accepted invocation is unfinished
-        OTHERWISE ignore invocation
-    INVARIANT at most one accepted unfinished invocation PER scope
-
-DEFINE Latest AS invocation-policy
-    WHEN invocation is accepted
-        CANCEL previous unfinished invocations in same scope
-    GUARANTEE superseded invocations cannot publish results
-
-DEFINE Queue AS invocation-policy
-    WHEN invocation is attempted
-        accept invocation into waiting queue
-    WHEN no invocation is executing AND waiting queue is not empty
-        START earliest accepted waiting invocation
-    INVARIANT at most one invocation executing PER scope
-    GUARANTEE accepted invocations start in acceptance order
-
-DEFINE Debounce(duration) AS invocation-policy
-    WHEN invocation is attempted
-        replace waiting invocation with newest invocation
-        reset quiet period
-    WHEN quiet period reaches duration
-        START waiting invocation
+WHEN export-requested(folder, job, snapshot)
+    START export(folder, job, snapshot)
+        WITH Queue
+        PER folder
 ```
 
-These are semantic sketches, not executable implementations. The `invocation-policy` interpretation context, admission and start event vocabulary still need definition. In particular, Latest and Debounce must not be composed by simply concatenating independent rules if that changes when supersession takes effect.
+Choose the operation boundary deliberately. In [queued exports](examples/queued-exports.hlpc), the queue surrounds the entire export, including the wait for a retry. Moving it to the rendering attempt would let another job pass during the wait.
 
-```hlpc
-WHEN search-input CHANGES
-    START search(search-input)
-        WITH Latest
-        WITH Debounce(300ms)
-        PER search-session
-
-GUARANTEE previous searches become ineligible to publish
-    immediately on input change, including during debounce
-```
-
-The final guarantee disambiguates a real policy-composition question. Physical cancellation is not promised. A `Timeout` may leave an external outcome unknown; a `Retry` of an effectful operation must preserve its required logical identity and must not equate transport failure with absence of effect.
-
-![Invocation policy timelines](diagrams/policies.svg)
+When writing a policy, describe what happens on an attempt, on acceptance and when work starts. State what observers may still see after cancellation. Compare the [policy definitions](libraries/STANDARD.md#definition-sketches) and the [search example](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) before relying on a particular ordering of policies.
 
 ## 5. Alternative interpretation contexts
 
@@ -191,4 +145,4 @@ The monitor's observations are assertions rather than instructions that change t
 - What is the algebra of policy composition, especially acceptance versus initiation, shared key identity and cancellation?
 - Can an extension redefine a kernel construct? The suggested answer is no: a reusable concept must not silently alter the established meaning of a kernel keyword.
 
-A small semantic kernel with an expressive, potentially self-describing standard library is the design direction, not yet an implemented feature.
+Built-in libraries and project definitions use the same extension mechanism. Projects may substitute their own definitions. How much of that mechanism HLPC can describe in its own terms remains open.

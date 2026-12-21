@@ -4,7 +4,7 @@ HLPC (High Level Pseudo Code) is a language for humans and language models to **
 
 You can sketch an application, explain an existing system, describe an algorithm or specify precise behavioural guarantees. You choose how much detail and formality the purpose calls for.
 
-**Founding manifesto and draft language reference · v0.2.1 · 2026-12-17**
+**Founding manifesto and draft language reference · v0.2.2 · 2026-12-21**
 
 > It’s not a specification language (unless you want it to be).
 > 
@@ -18,6 +18,14 @@ You can sketch an application, explain an existing system, describe an algorithm
 
 > **Formal until not formal, but formally obvious when not formal.**
 
+An entire brief can start as [`VIBE`](SPECIFICATION.md#12-vibe).
+
+```hlpc
+VIBE Let me look up an address without sharing everywhere I've been.
+```
+
+One possible refinement makes the disclosure boundary explicit.
+
 ```hlpc
 ASYNC READ reverse-geocode(location)
     RETURN a human-readable address for location
@@ -29,24 +37,25 @@ The author specifies exactly what the provider may learn while leaving the looku
 
 ## Reading order
 
-Using HLPC in your own project? Start with [USAGE.md](USAGE.md) for a quick pre-review, a human-written intent log or a reference for an agent skill.
+Start with [Using HLPC](USAGE.md) to describe or review behaviour. See [Agent integration](AGENT-INTEGRATION.md) to configure a project skill or coordinate implementation and review.
 
 | Document | Purpose |
 |---|---|
 | [MANIFESTO.md](MANIFESTO.md) | Founding identity, motivation, principles and non-goals |
 | [SPECIFICATION.md](SPECIFICATION.md) | Draft language reference: notation, state, effects, control, time, contracts |
-| [EXTENSIONS.md](EXTENSIONS.md) | `DEFINE`, domain vocabulary, reusable policies and interpretation contexts |
-| [AGENTIC-WORKFLOW.md](AGENTIC-WORKFLOW.md) | Human/agent collaboration, review, refinement and tooling |
-| [DESIGN-STATUS.md](DESIGN-STATUS.md) | Accepted decisions, decision log, working conventions, open questions and next experiments |
+| [EXTENSION-GUIDE.md](EXTENSION-GUIDE.md) | How to write, apply and substitute extensions |
+| [Built-in libraries](libraries/README.md) | Draft definitions for [Standard](libraries/STANDARD.md) invocation policies, [UI controls](libraries/UI.md) and [SQL operations](libraries/SQL.md) |
+| [USAGE.md](USAGE.md) | Writing, refining, reviewing and recording intent |
+| [AGENT-INTEGRATION.md](AGENT-INTEGRATION.md) | Skill setup, permissions, handoffs and editor feedback |
+| [DESIGN-STATUS.md](design/DESIGN-STATUS.md) | Accepted decisions, decision log, working conventions, open questions and next experiments |
 | [GLOSSARY.md](GLOSSARY.md) | One-line meaning of every construct, connector and standard extension |
-| [DIAGRAMS.md](DIAGRAMS.md) | Diagram guide and editable sources |
 | [EXAMPLES.md](EXAMPLES.md) | Annotated example corpus |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose and review language changes |
 | [AGENTS.md](AGENTS.md) | Instructions for agents working in this repository |
 
 ## A taste of HLPC
 
-Select a location on a map and display its address. Rapid changes must not allow an older lookup to overwrite the latest result. Here, `Map` supplies the selected location and `Panel` presents the lookup status or address. Both are domain concepts.
+Select a location on a map and display its address. Rapid changes must not allow an older lookup to overwrite the latest result. Here, `Map` supplies the selected location and `Panel` presents the lookup status or address. The project supplies `Map` and uses the [UI library’s Panel](libraries/UI.md#panel).
 
 ```hlpc
 EXTERNAL geo-api
@@ -83,12 +92,12 @@ This example is complete with respect to its stated intent: selection triggers a
 
 Examples, counterexamples, design criticism and tooling experiments are welcome. What intent is difficult to express today? Can existing constructs express it clearly? What ambiguity would a proposed change resolve or introduce?
 
-Browse the [open questions](DESIGN-STATUS.md#open-design-agenda) and see [how to contribute](CONTRIBUTING.md). The [full map example](examples/reverse-geocoding.hlpc) explores what happens when input is invalid or a lookup needs a retry.
+Explore the [design directory](design/README.md), browse the [open questions](design/DESIGN-STATUS.md#open-design-agenda) and see [how to contribute](CONTRIBUTING.md). The [full map example](examples/reverse-geocoding.hlpc) explores what happens when input is invalid or a lookup needs a retry.
 
 ## Status and scope
 
 This is a consolidated design draft derived from the founding conversation and its v0.1 starter artifacts. It is not a released standard. The language reference distinguishes endorsed directions from proposed semantics; examples test the latter without ratifying them. Removed ideas are not included in the active vocabulary. PascalCase policies, explicit policy scopes and several operational conventions are editorial proposals in this draft, not decisions silently attributed to the author.
 
-All documents are plain Markdown; diagrams have standalone SVG and editable Graphviz sources. No compiler, parser or external dependencies are required to read the package.
+The guides use Markdown and standalone examples use plain `.hlpc` files. You can read them and view the SVG diagrams without installing any tools. See [Maintaining diagrams](diagrams/README.md) to edit the Graphviz sources.
 
 HLPC is available under the [MIT License](LICENSE).

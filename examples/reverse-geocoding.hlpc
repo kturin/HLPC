@@ -1,4 +1,4 @@
-# HLPC v0.2.1
+# HLPC v0.2.2
 MODULE reverse-geocoding
 LIFETIME map-session
 EXTERNAL geo-api

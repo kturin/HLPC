@@ -1,4 +1,4 @@
-# HLPC v0.2.1
+# HLPC v0.2.2
 # Low-level design fragment for tolerant HLPC semantic highlighting.
 MODULE hlpc-highlighter
 TYPE token = (text, kind, source-range)
@@ -28,6 +28,9 @@ SYNC COMPUTE parse(tokens)
     LET parents = stack containing root
     FOR EACH significant source line in order
         LET depth = visual width of leading whitespace
+        IF line belongs to the indented body of a VIBE passage
+            preserve the entire line as prose
+            CONTINUE
         IF line continues previous expression
             attach continuation to previous statement
             CONTINUE
@@ -36,6 +39,10 @@ SYNC COMPUTE parse(tokens)
         IF line is nested under previous statement
             parents.push(previous statement IF not already top)
         LET statement = classify leading construct OR informal statement
+        IF statement opens a VIBE passage
+            preserve remaining text on this line as prose
+            include all deeper lines as prose even when the marker line contains text
+            allow blank lines until the next nonblank line at or above the marker level
         attach statement to parents.top
         preserve unexpected nesting and annotate uncertainty
     RETURN root
@@ -75,6 +82,7 @@ WHEN document closes
 GUARANTEE incomplete statements remain highlightable
 GUARANTEE stale results cannot publish
 FORBID treating unknown natural-language words as syntax errors
+FORBID interpreting words inside VIBE prose as declarations or operations
 FORBID executing described operations
 UNSPECIFIED editor API, implementation language and parsing library
 UNRESOLVED formal prose boundary and expression-continuation grammar

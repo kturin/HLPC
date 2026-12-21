@@ -8,7 +8,10 @@ Each file expresses a separate intent. The examples range from sketches to detai
 |---|---|---|
 | [Login](examples/login.hlpc) | Original motivation: events, derived validation, guarded async actions | Not a complete authentication/security design |
 | [Reverse geocoding](examples/reverse-geocoding.hlpc) | Reactive input, latest-only results, debounce and invalidation | Explicit shared scope; provider details delegated |
-| [HLPC highlighter](examples/highlighter.hlpc) | Lower-level parsing algorithms mixed with prose and guarantees | Tolerant structure, not a complete grammar |
+| [Queued exports](examples/queued-exports.hlpc) | [Does an export keep its place during a retry?](design/proposals/policy-composition.md) Cancellation while queued, waiting or rendering | One session, two attempts at most. Rendering can continue privately after cancellation. |
+| [Draft recovery](USAGE.md#from-vibe-to-a-proposal) (in the usage guide) | Refine a standalone `VIBE` into a proposed guarantee and open questions | The author still decides what to adopt |
+| [Undo archive](examples/undo-archive.hlpc) | Work in progress with both forms of `VIBE`. A stale timer or tap must leave the latest offer alone. | One local inbox. Timer argument capture is explicit here and [open in general](SPECIFICATION.md#61-starting-versus-awaiting). The five-second delay is provisional. |
+| [HLPC highlighter](examples/highlighter.hlpc) | Lower-level parsing mixed with prose, including keywords inside `VIBE` | Tolerant structure, not a complete grammar |
 | [Intent editor](examples/intent-editor.hlpc) | Parallel analysis/review/save concerns, streams, snapshots, version checks | Unresolved conflict UI and recovery details |
 | [Browser JavaScript event loop](examples/javascript-event-loop.hlpc) | Explanatory intent, task/microtask sequencing and host boundaries | Simplified browser model, not normative HTML/ECMAScript specification |
 | [Marketplace checkout](examples/payment-checkout.hlpc) | Multi-provider payments, refresh, duplicate submissions, durable identity, external outcomes and scenarios | Design sketch, not a production/payment compliance specification |
@@ -27,17 +30,35 @@ Try changing one detail in each story. If the meat is tender after 90 minutes, m
 
 ## Why these examples matter
 
+Try [Undo archive](examples/undo-archive.hlpc) with two messages. Archive A, then B. When A's timer fires, B's offer must remain visible. In a separate run, archive A, undo it and archive A again. Comparing message identifiers alone would let the first timer dismiss the second offer. A fresh ticket distinguishes the two actions. The opening `VIBE` explains why undo matters, while the guarantees say which outcomes to check.
+
 Login distinguishes one-off effects from persistent relationships. Reverse geocoding demonstrates that stale publication must be prevented even during debounce and invalid input. The highlighter tests whether HLPC can describe its own tooling without requiring all documents to be formally parseable. The editor demonstrates several independent concurrency policies in one module. The event loop is evidence that HLPC can describe existing behaviour rather than prescribe new behaviour. Checkout demonstrates that a local scheduling policy cannot replace a system-wide correctness guarantee.
 
-The payment example conservatively prevents new attempts while an earlier outcome is unknown. A timeout, browser refresh or cancellation request is not proof of no charge. Provider status contracts, durable submission identities, inventory coordination, independent confirmation and idempotent fulfillment must be implemented and validated before making the example's guarantees real. The example uses generic provider profiles rather than claiming that any specific provider offers a method in every market.
+The payment example forbids new attempts while an earlier outcome is unknown. The [interrupted checkout proposal](design/proposals/unresolved-submissions.md) tests whether the client could still enable Pay too early. A timeout, browser refresh or cancellation request cannot establish that no charge occurred. Provider status contracts, durable submission identities, inventory coordination, independent confirmation and idempotent fulfillment must be implemented and validated before making the example's guarantees real. The example uses generic provider profiles.
+
+### Can an old lookup enable retry?
+
+In [reverse geocoding](examples/reverse-geocoding.hlpc), lookup A is pending. The handler for new coordinates B has just advanced the revision, cleared the result and set the status to `idle`. No other input arrives. Try each row separately, 100 ms into B's 300 ms delay.
+
+| B | What A's provider returns | Required observation |
+|---|---|---|
+| Valid | An address | The address stays absent and the status stays `idle`. |
+| Valid | An ordinary outcome that would take the `OTHERWISE` branch | Retry stays disabled. A stale `failure` would enable it for B. |
+| Invalid | Either outcome | The status stays `idle`. Even after the delay, B must never set `pending` or call the provider. |
+
+Checking the address alone misses the second case. The derived address filters old revisions, but the retry button reads the status. The atomic check after `AWAIT` protects both writes. These cases use returned values and leave open how a timeout reaches the caller.
+
+Now let a current lookup fail and enable retry. Suppose two click handlers pass the enabled check before either retry sets `pending`. The first starts a provider call. The second then submits a retry that supersedes the first. Both carry the same revision, so the revision check alone would let a late success from the first overwrite the second's state. The supersession guarantee forbids that write. An implementation that serializes the handlers through the first `pending` update avoids this race.
+
+The map explicitly requires immediate invalidation. The [policy comparison](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) asks what readers could infer without that promise or the application checks.
 
 ## Consistency checklist
 
-Run through this list whenever an example, the specification or the extensions change. It is written so that a script can later automate most of it.
+Run through this list whenever an example, the specification or the extensions change. Run `python tools/check_examples.py` for vocabulary, naming, effect and policy checks, version labels, kernel counts and links. Review the remaining questions by hand, especially whether each guarantee follows from the sketch.
 
 1. Each language keyword or phrase (excluding acronyms in contextual prose) is a kernel construct or a connector in [SPECIFICATION.md](SPECIFICATION.md), or is listed in [GLOSSARY.md](GLOSSARY.md) under words that still need a decision.
-2. No removed construct is used. Check [design status](DESIGN-STATUS.md) for accepted decisions and open proposals.
-3. Every PascalCase name is defined locally, described in [EXTENSIONS.md](EXTENSIONS.md) or clear from its domain context. Spell out any behaviour that affects a guarantee.
+2. No removed construct is used. Check [design status](design/DESIGN-STATUS.md) for accepted decisions and open proposals.
+3. Every PascalCase name is defined locally, described in the [extension guide](EXTENSION-GUIDE.md) or a [library](libraries/README.md), or clear from its domain context. Spell out any behaviour that affects a guarantee.
 4. Every operation that is called is declared in the example, or is clearly an external or ordinary operation whose meaning is obvious from its name.
 5. The causal chain is complete with respect to the example's purpose: follow each trigger to its observable outcome and distinguish public entry points from accidentally unused operations.
 6. Each operation's effect contract matches its body: a `COMPUTE` does not read mutable state or cause effects, and a `READ` does not cause relevant effects.

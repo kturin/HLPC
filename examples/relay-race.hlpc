@@ -1,4 +1,4 @@
-# HLPC v0.2.1
+# HLPC v0.2.2
 MODULE playground-relay(team)
 
 # House rules. Four runners take turns running a lap from the same line.

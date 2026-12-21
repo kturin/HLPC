@@ -1,0 +1,134 @@
+# Design status and open questions
+
+*v0.2.2 · Draft design status*
+
+## Accepted foundation
+
+| ID | Decision |
+|---|---|
+| D01 | HLPC expresses software intent; specifications and pseudocode are optional uses. |
+| D02 | No execution or compilation is required; human and LLM readability are central. |
+| D03 | Selective precision and semantic orthogonality are core principles. |
+| D04 | `COMPUTE`, `READ`, `ACTION` distinguish effect contracts; `SYNC` and `ASYNC` are independent. |
+| D05 | Domain concepts do not occupy the uppercase keyword namespace. |
+| D06 | `START` composes with temporal conditions; `AWAIT` expresses a continuation's dependency. |
+| D07 | `FINISHES` covers terminal logical outcomes. |
+| D08 | Imperative changes and declarative relationships are both valuable; use operations and `DERIVE` rather than UI-specific keywords. |
+| D09 | `REQUIRE`, `GUARANTEE`, `INVARIANT` carry distinct roles; temporal guarantees can express postconditions. |
+| D10 | `ATOMIC` describes observable indivisibility; `Transaction` is a domain abstraction. |
+| D11 | `WHILE` and `UNTIL` are useful temporal/control relationships. |
+| D12 | Ordinary collection/data manipulations are operations, not reserved language concepts. |
+| D13 | Ordinary modules and reactive handlers express system behaviour; `Monitor` and `Scenario` are extension concepts. |
+| D14 | Explore `DEFINE` for in-language reusable semantic concepts. The direction is endorsed; its semantics are not settled. |
+
+The motto “Formal until not formal, but formally obvious when not formal” and language-of-intent framing come directly from the project author. The ten principles in the manifesto are a working synthesis; they have not all been separately ratified. Removed keyword alternatives are deliberately excluded from the active documents.
+
+## Working conventions selected for this draft
+
+| Choice | Reason / status |
+|---|---|
+| Version v0.2.2 | Identifies this draft revision. Its proposals remain provisional. |
+| PascalCase extensions and `WITH Latest`, `WITH Debounce(...)` | Distinct ownership and composability; final policy notation open. |
+| Indentation, kebab-case identifiers, contextual prose | Readable convention; formal/informal delimiters and parsing rules open. |
+| `DERIVE` explicitly for live bindings | Avoid ambiguity with initial/configuration assignment. |
+| Leading versus trailing `WHEN` | Persistent handler versus one-shot deferred invocation; provisional. |
+| `AWAIT` event versus `AWAIT UNTIL` | Subsequent occurrence versus current-or-future condition; provisional details. |
+| Logical cancellation | Invalidates ordinary continuations, does not imply reversal of external effects; cleanup semantics open. |
+| Unspecified omitted timing | No implied synchronous contract; context may refine it. |
+| Candidate kernel of 53 constructs | Working inventory excluding connectors, policies and unresolved `FLOW`. Not final vocabulary. |
+| `VIBE` on one line or with an indented body | Both forms allow indented continuation under D17. |
+| `WITH Durable`, `Idempotent(key)`, `DurableTransaction WITHIN boundary` | Reusable effect/lifetime/consistency contracts; syntax experimental. |
+
+## Open design agenda
+
+| Priority | Question | Suggested experiment |
+|---|---|---|
+| High | Explicit boundaries of informal text, identifiers, contextual connectors, and multiline expressions | Test the [proposed prose boundaries](proposals/informal-text.md) on a mixed-formality document and compare human and agent interpretations. |
+| High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Reverse geocoding with rapid changes, same-value updates and cancellation. |
+| High | Policy identity and composition: `PER` scope, acceptance vs initiation, timeout/retry, overlapping invocations | [Compare acceptance times for Latest + Debounce](../libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one), [check stale publication](../EXAMPLES.md#can-an-old-lookup-enable-retry) and [vary the scope of Queue and Retry](proposals/policy-composition.md). |
+| High | Extension bootstrapping: `DEFINE` categories, contexts, binding, resolution, versioning | Test the [bootstrapping proposal](proposals/define-bootstrapping.md) by defining Button, Transaction, Monitor, Scenario and one policy without special syntax. |
+| High | Effect boundaries and outcome model: hidden reads, local mutation, failure, cancellation, incidental external effects | Contrast pure analysis and snapshot reads. Test [cleanup before completion](proposals/cancellation.md) and [an interrupted checkout](proposals/unresolved-submissions.md). |
+| Medium | `FLOW` as process instance with lifetime and state versus ordinary modules and operations | Model a multi-step checkout process both ways; retain only if distinction matters. |
+| Medium | Contract semantics: ownership of requirements, observation scope, postconditions, safety/liveness, exceptions | Model an atomic state transition and concurrent withdrawals. |
+| Medium | Scope and data model: aliasing, mutable locals, deep immutability, derived dependency cycles | Construct a small editor model with shared state and snapshots. |
+| Medium | Tooling: lexical vs semantic classification, tolerant parsing, incremental equivalence | Build a highlighter prototype that does not reject prose. |
+| Later | Intent-to-implementation traceability and reconciliation | Compare two independent implementations against the same fragment and scenarios. |
+
+### Research directions
+
+Topics for comparison include historical program design languages (PDL), PlusCal/TLA+, abstract state machines, design by contract, behavioural programming, reactive libraries, EARS and AI-oriented specification projects. Connections worth examining include variable-detail structured prose, invariants and liveness, independent effects, explicit gaps, behavioural composition and persistent intent/code synchronization. HLPC borrows these ideas without requiring a mathematically complete model or an executable notation.
+
+Suggested starting points for future primary-source research: [historical PDL paper](https://www.cfg.com/pdl81/pdlpaper.html), [TLA+](https://lamport.azurewebsites.net/tla/high-level-view.html), [P](https://p-org.github.io/P/), [Eiffel contracts](https://www.eiffel.org/doc/eiffel/Design_by_Contract_and_Assertions), [RxJS](https://rxjs.dev/), [EARS](https://alistairmavin.com/ears/), [hz](https://github.com/danielvaughn/hz), [Topos](https://github.com/rand/topos), and [Spec Kit](https://github.com/github/spec-kit). Project status, comparison claims and novelty have not been independently reverified for this draft. HLPC makes no claim to being the first language to combine any individual features.
+
+## Decision log
+
+Record each new design decision here, newest last, using the next free ID after the accepted foundation (D15, D16, and so on). A decision is recorded only when the author has made or approved it. A proposal that is not yet approved belongs in the open design agenda above, not here. Before reopening a question that has an entry, read the entry and its reasoning; reopen it only with a new argument, and record the outcome as a new entry that names the one it replaces.
+
+When a decision changes the meaning of a construct, update [SPECIFICATION.md](../SPECIFICATION.md) or [EXTENSION-GUIDE.md](../EXTENSION-GUIDE.md), [GLOSSARY.md](../GLOSSARY.md) and the affected examples in the same change.
+
+### Template
+
+```markdown
+### Dnn — Short title
+
+- **Date:** YYYY-MM-DD
+- **Status:** accepted | replaced by Dnn | withdrawn
+- **Question:** What had to be decided.
+- **Options considered:** Each option in one line, with its main cost.
+- **Decision:** What was chosen, in one or two sentences.
+- **Reasoning:** Why this option, and why not the others.
+- **Affects:** Documents, constructs and examples that had to change.
+- **Decided by:** The author, or the person who approved it.
+```
+
+### Entries
+
+Decisions D01 to D14 above predate this log.
+
+### D15 — Built-in libraries use ordinary extensions
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** Do libraries supplied with HLPC need special expressive privileges?
+- **Options considered:** Privileged definitions could rely on behaviour unavailable to project authors. Ordinary extensions require a shared mechanism for expressing the same behaviour.
+- **Decision:** HLPC supplies [built-in libraries](../libraries/README.md) as ordinary extensions. Authors can substitute their own definitions for individual concepts or entire libraries.
+- **Reasoning:** A common mechanism lets authors adapt shared vocabulary while keeping the kernel independent of library membership.
+- **Affects:** The [extension guide](../EXTENSION-GUIDE.md), [semantic ownership](../SPECIFICATION.md#9-semantic-ownership) and the Standard, UI and SQL libraries. Individual policy contracts, import syntax, name resolution and version selection remain open.
+- **Decided by:** The author.
+
+### D16 — VIBE expresses interpretive intent
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** How can an author express a purpose before identifying particular decisions or commitments?
+- **Options considered:** A comment can lose the intent during review. A binding reading risks inventing commitments. An interpretive reading lets the purpose guide refinement.
+- **Decision:** Allow `VIBE` anywhere as a kernel construct. Infer its subject from context. If that fails, readers may ignore the passage, preferably with feedback. Refinement normally replaces the wording unless the context or content suggests keeping it.
+- **Reasoning:** Authors can supply an entire rough sketch or add context to precise statements without deciding in advance what to formalize.
+- **Affects:** [Notation and interpretation](../SPECIFICATION.md#12-vibe), [usage](../USAGE.md#from-vibe-to-a-proposal), the glossary, highlighter and example checker. Single-line and indented forms remain working syntax.
+- **Decided by:** The author.
+
+### D17 — VIBE continuation in v0.2.2
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** Does a passage continue when its first line already contains prose?
+- **Options considered:** Limiting blocks to bare markers would make readers reclassify the next line when text moves onto the marker line.
+- **Decision:** Include all deeper lines in the passage in either form. This refines D16 and leaves its interpretive role unchanged. The draft containing the expanded kernel is v0.2.2.
+- **Reasoning:** A line break should preserve the author's meaning. A new draft label distinguishes the 53-construct inventory from the previous snapshot.
+- **Affects:** [VIBE notation](../SPECIFICATION.md#12-vibe), [highlighter](../examples/highlighter.hlpc), [checker](../tools/check_examples.py) and version labels.
+- **Decided by:** The author.
+
+### D18 — Names and scope of the draft libraries
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** Which definitions should examples share?
+- **Options considered:** Local definitions avoid expanding the library but can leave common controls ambiguous. Sharing a name across different transaction contracts obscures the guarantees a caller relies on.
+- **Decision:** Add `Input` and `Panel` to the UI drafts. Keep `Map` and `Pay` local. Use `DurableTransaction` in the guide and checkout, reserving `Transaction` for the SQL sketch in these examples.
+- **Reasoning:** The controls recur across examples. Checkout relies on serialization and restart durability, while the SQL draft leaves isolation open.
+- **Affects:** [UI](../libraries/UI.md), [SQL](../libraries/SQL.md), [extension guide](../EXTENSION-GUIDE.md#3-persistence-repeatability-and-transactions), glossary and checkout. Individual definition bodies remain proposals.
+- **Decided by:** The author.
+
+## Change discipline
+
+Record consequential decisions with their rationale and adoption status. Update examples when semantics change, but do not use an example alone as proof that a feature is adopted. Review language changes by meaningful distinction, composability, cognitive cost and language ownership. Preserve author choice about abstraction and document purpose. No release milestones or implementation commitments are implied by this agenda.

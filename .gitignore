@@ -3,3 +3,6 @@
 
 # Private workspace
 /local/
+
+# Python bytecode
+__pycache__/

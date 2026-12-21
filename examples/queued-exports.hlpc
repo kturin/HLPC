@@ -1,0 +1,74 @@
+# HLPC v0.2.2
+# Does an export keep its place while waiting to retry?
+# This report desk orders exports independently for each folder.
+
+MODULE report-desk
+LIFETIME one uninterrupted session
+EXTERNAL renderer
+
+EVENT export-requested(folder, job, snapshot)
+EVENT cancellation-requested(job)
+EVENT delivered(folder, job, document)
+EVENT failed(folder, job, reason)
+
+ASSUME each request has a fresh job identifier and an immutable report snapshot
+ASSUME cancellation requests name previously accepted jobs
+ASSUME the desk accepts requests in arrival order and has room for all of them
+    and records each job as unsettled on acceptance
+ASSUME appending a document always succeeds
+ASSUME the renderer returns a private document, busy or rejected
+    and cannot write to the destination folder
+
+WHEN export-requested(folder, job, snapshot)
+    START export(folder, job, snapshot)
+        WITH Queue
+        PER folder
+
+# These are application requirements for this composition.
+GUARANTEE Queue orders whole jobs by acceptance within each folder
+    and holds the place of the running job until it finishes, including retry delays
+INVARIANT at most one job per folder has started and has yet to finish
+GUARANTEE unless cancelled, Retry makes exactly one more attempt if the first returns busy
+    waiting at least 1s from that return before starting the second attempt
+    using the same folder, job and snapshot with a fresh attempt identifier
+GUARANTEE no other outcome triggers a retry and there is no third attempt
+GUARANTEE unless cancelled, the waiting export receives only the final attempt's outcome
+
+ASYNC ACTION render-attempt(job, snapshot)
+    LET attempt = a fresh identifier for this rendering attempt
+    RETURN AWAIT renderer.render(job, attempt, snapshot)
+
+# The desk decides completion and cancellation in one order per folder.
+ASYNC ACTION export(folder, job, snapshot)
+    LET outcome = AWAIT render-attempt(job, snapshot)
+        WITH Retry
+        PER job
+    ATOMIC WITHIN folder
+        STOP IF job is settled
+        mark job settled
+        MATCH outcome
+            document:
+                append document to the folder
+                EMIT delivered(folder, job, document)
+            OTHERWISE:
+                EMIT failed(folder, job, outcome)
+
+WHEN cancellation-requested(job)
+    ATOMIC WITHIN the destination folder of the job
+        STOP IF job is settled
+        mark job settled
+        CANCEL the export for job, including any scheduled retry
+        release only this job's place in its folder
+
+GUARANTEE a cancelled job cannot start another attempt, append a document
+    or emit delivered or failed, even if a renderer call returns later
+NOT GUARANTEED cancellation stops physical rendering
+UNSPECIFIED file format, worker allocation and scheduling across folders
+
+# Try two jobs for one folder. The first renderer call returns busy at 0 ms.
+# The second job arrives at 100 ms. Its renderer call must wait even if a
+# worker is free. A job for another folder may proceed during this delay.
+# If the retry succeeds, the desk emits delivered before the second job
+# starts. If it returns busy again, the desk emits failed before that start.
+# If cancellation wins at 200 ms, the second job can start immediately.
+# No timer may bring the first job back at 1000 ms.

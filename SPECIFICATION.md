@@ -1,6 +1,6 @@
 # HLPC draft language reference
 
-**v0.2.1 · Semantic reference, not a mandatory formal grammar**
+**v0.2.2 · Semantic reference, not a mandatory formal grammar**
 
 This document describes a working interpretation of HLPC. The operation family, separation of domain vocabulary, and main consolidation decisions are endorsed. Detailed semantics below are provisional where not already settled. Normative-sounding sentences define the proposed interpretation of this draft, not a released standard. An HLPC document need not use any particular subset of these constructs.
 
@@ -8,7 +8,7 @@ This document describes a working interpretation of HLPC. The operation family, 
 
 | Form | Working convention |
 |---|---|
-| `UPPERCASE` | Language-owned construct or grammatical connector |
+| `UPPERCASE` | Language-owned construct or grammatical connector outside `VIBE` prose |
 | `PascalCase` | User-defined or reusable extension concept |
 | `kebab-case` | Application identifier: operation, property, event, module |
 | `lowercase prose` | Contextual expression or informal description |
@@ -30,11 +30,36 @@ ASYNC READ reverse-geocode(location)
     RETURN a human-readable address for location
 ```
 
-The first declaration combines structured logic with contextual expressions; the second delegates an entire algorithm. Both are legitimate. The semantics of `RETURN` do not turn an informal description into a formal algorithm. Unknown prose is not a syntax error. The draft does not yet specify escaping, explicit informal spans, line continuation, operator precedence or all lexical boundaries. A reader must flag a material ambiguity instead of silently choosing a meaning.
+The first declaration combines structured logic with contextual expressions. The second delegates an entire algorithm. Both are legitimate. The semantics of `RETURN` do not turn an informal description into a formal algorithm. Unknown prose is not a syntax error. Escaping, general prose boundaries, line continuation and operator precedence remain open. A reader must flag material ambiguity in a commitment.
+
+### 1.2 VIBE
+
+`VIBE` marks unrefined intent. It can appear anywhere, including at the document root, inside a definition or between statements. A whole document can consist of a single `VIBE`.
+
+```hlpc
+VIBE
+    Let me pick up where I left off.
+    START OVER sounds scary. Will I lose my work?
+```
+
+A passage can also begin on the marker line and continue below it.
+
+```hlpc
+Button resume
+    VIBE I want to feel sure I am opening the right draft.
+        SHOW PREVIEW might be a reassuring label.
+    DERIVE enabled = a saved draft is available
+```
+
+Everything after the marker on its line and all following lines indented more deeply than the marker are prose. Blank lines may separate paragraphs. The first nonblank line at the marker’s indentation or shallower ends the passage. Even a line beginning with `START` inside that block carries no instruction. In the button example, `DERIVE` is a separate statement.
+
+Readers infer the subject from context. Placement is a clue. If the subject remains unclear, a reader may set the passage aside and should ideally explain what was unclear. Where the subject is clear, use the passage to interpret choices and raise questions. It creates no obligation by itself and cannot override an explicit contract.
+
+Refinement normally replaces the original wording. Carry forward the meaning, including open questions, and keep the original words when they matter, for example as interface copy, a research quotation or an explanation of a still-open question. See [a worked refinement](USAGE.md#from-vibe-to-a-proposal).
 
 ## 2. Candidate semantic kernel
 
-The following inventory has **52 candidate semantic constructs**, counting each compound construct as one. This is a working core, not a finalized reserved-word list. Connectors and standard policies are accounted for separately; domain concepts are never uppercase primitives simply because they are widely used.
+The following inventory has **53 candidate semantic constructs**, counting each compound construct as one. This is a working core, not a finalized reserved-word list. Connectors and standard policies are accounted for separately; domain concepts are never uppercase primitives simply because they are widely used.
 
 ### Structure (6)
 
@@ -82,7 +107,7 @@ The following inventory has **52 candidate semantic constructs**, counting each 
 
 | Construct | Intended meaning |
 |---|---|
-| `START` | Initiate work without awaiting its outcome. |
+| `START` | Request work without awaiting its outcome. A condition or policy may defer or prevent initiation. |
 | `AWAIT` | Hold the current continuation until a temporal dependency is satisfied. |
 | `CANCEL` | Invalidate logical work within a stated scope. |
 | `FINISHES` | Observe a terminal logical outcome. |
@@ -121,10 +146,11 @@ The following inventory has **52 candidate semantic constructs**, counting each 
 | `INVARIANT` | Require a property to hold throughout a defined observation scope. |
 | `FORBID` | Explicitly exclude a behaviour or state. |
 
-### Intent and knowledge (7)
+### Intent and knowledge (8)
 
 | Construct | Intended meaning |
 |---|---|
+| `VIBE` | Express unrefined intent that guides interpretation without imposing a commitment. |
 | `ASSUME` | Identify a proposition relied on, subject to validation. |
 | `PREFER` | Express a desirable but nonmandatory choice. |
 | `UNSPECIFIED` | Explicitly delegate a decision within other constraints. |
@@ -254,7 +280,7 @@ EVERY 30s WHILE connected
     START synchronize()
 ```
 
-Working distinction: a leading `WHEN` establishes a handler active for its declared lifetime; a trailing `WHEN` on `START` registers a one-shot deferred invocation. A handler can run again; a registered invocation runs at most once. Argument capture, clock origin, simultaneous triggers and precise periodic scheduling remain open. No implicit overlap policy is assumed by this draft.
+Working distinction: a leading `WHEN` establishes a handler active for its declared lifetime; a trailing `WHEN` on `START` registers a one-shot deferred invocation. A handler can run again; a registered invocation runs at most once. Argument capture, clock origin, simultaneous triggers and precise periodic scheduling remain open. No implicit overlap policy is assumed by this draft. `START` alone leaves acceptance time open. The [search comparison](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) shows how two admission rules can produce identical starts but different observable cancellations.
 
 ### 6.2 Temporal dependencies
 
@@ -305,7 +331,7 @@ WHEN search-input CHANGES
         PER search-session
 ```
 
-Scope is crucial: a policy applied to one component need not govern another process or server. Name the shared scope when multiple trigger sites must cooperate. For the examples, `PER` on a policy names its grouping key; the complete composition and identity model remains experimental. See [EXTENSIONS.md](EXTENSIONS.md).
+Scope is crucial: a policy applied to one component need not govern another process or server. Name the shared scope when multiple trigger sites must cooperate. For the examples, `PER` on a policy names its grouping key; the complete composition and identity model remains experimental. See the [Standard Library](libraries/STANDARD.md).
 
 ## 7. Atomicity and state transitions
 
@@ -350,6 +376,8 @@ CONSEQUENCE continuous input may postpone a debounced lookup
 
 ![Language ownership](diagrams/ownership.svg)
 
+HLPC supplies [built-in libraries](libraries/README.md) as ordinary extensions. Project authors have the same expressive capabilities and may substitute their own definitions. See [Writing and using extensions](EXTENSION-GUIDE.md).
+
 Prefer ordinary calls for ordinary operations. Use a reusable concept for domain vocabulary; use standardized policies where shared behavioural interpretation is beneficial. Add kernel semantics only when existing constructs cannot express the distinction equally clearly.
 
 `Button`, `Alert`, `PaymentProvider`, `Transaction`, `Monitor`, `Scenario`, `Idempotent` and `Durable` belong to extension vocabulary. `DEFINE` is the proposed means for expressing their intent. Its exact interpretation model is under design. No domain-specific uppercase vocabulary is required.
@@ -360,4 +388,4 @@ The same operation can be expressed as a prose outcome, a contract, a detailed a
 
 An HLPC document can be valid as an expression of intent without being complete, implementable, decidable or internally fully resolved. Tooling may check recognized structural or semantic claims, flag contradictions and identify missing detail; it must not pretend that every natural-language expression can be checked formally. No runtime or compiler conformance is defined here.
 
-See [DESIGN-STATUS.md](DESIGN-STATUS.md) for unresolved semantics and [EXAMPLES.md](EXAMPLES.md) for stress tests.
+See [DESIGN-STATUS.md](design/DESIGN-STATUS.md) for unresolved semantics and [EXAMPLES.md](EXAMPLES.md) for stress tests.

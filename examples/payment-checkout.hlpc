@@ -1,4 +1,4 @@
-# HLPC v0.2.1
+# HLPC v0.2.2
 # Design sketch, not a production or compliance specification.
 DEFINE PaymentProvider
     CONST supported-methods
@@ -28,7 +28,7 @@ STATE fulfillment-outbox = [] WITH Durable
 ASYNC ACTION confirm-checkout(customer, checkout-id, quote-id, method, submission-id)
     REQUIRE authenticated customer
     verify authorization and apply rate limits
-    Transaction WITHIN checkout-storage
+    DurableTransaction WITHIN checkout-storage
         LET order = get-or-create-order(checkout-id, customer)
         RETURN previously recorded submission outcome IF exists
         RETURN order IF order is paid
@@ -67,7 +67,7 @@ ASYNC ACTION reconcile-payment(attempt-id)
     LET attempt = load durable attempt by attempt-id
     LET provider = provider recorded for attempt
     LET evidence = AWAIT provider.payment-status(attempt)
-    Transaction WITHIN checkout-storage
+    DurableTransaction WITHIN checkout-storage
         MATCH evidence
             captured(details):
                 verify recipient, amount, currency and payment identity
@@ -186,6 +186,7 @@ Scenario duplicate-webhook
     steps: deliver authenticated webhook repeatedly and concurrently
     expect: capture recorded once; no duplicate fulfillment
 
-# Transaction assumes a consistency boundary covering checkout, inventory and outbox.
+# DurableTransaction follows section 3 of the extension guide.
+# Its consistency boundary covers checkout, inventory and the outbox.
 # Provider capabilities, exact reconciliation proof, session navigation and crash recovery
 # need detailed provider-specific contracts before implementation.
