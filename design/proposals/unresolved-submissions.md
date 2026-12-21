@@ -56,6 +56,6 @@ The third row distinguishes knowing *which attempt exists* from knowing *whether
 
 Compare the [editor](../../examples/intent-editor.hlpc). A save can return `unknown` after storage accepted a write. The editor must reconcile the previous write identity before the next write. It can keep accepting text edits throughout. Checkout can likewise refresh its display while withholding permission to submit again.
 
-Both examples can express the restriction with ordinary state and guarantees. A reusable definition would need each domain to supply the identity, the evidence that resolves it and the actions that must wait. A general rule about which handler runs cannot supply those three facts.
+Both examples can express the restriction with ordinary state and guarantees. A reusable definition would need each domain to supply the identity, the evidence that resolves it and the actions that must wait. A general rule about which handler runs cannot supply those details.
 
 **Question for review.** Should the checkout sketch require the button to remain disabled across this gap, or allow another click and rely on the server to recover the active attempt? The former requires a recovery path for unsent submissions. The latter needs an explanation of how another click preserves access to the first submission's outcome.

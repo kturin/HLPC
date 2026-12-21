@@ -4,11 +4,11 @@
 
 HLPC ships reusable vocabulary as ordinary [extensions](../EXTENSION-GUIDE.md). “Built-in” describes who supplies the library. D15 gives project authors the same expressive capabilities as library authors. How to define contexts such as `invocation-policy` [remains open](../design/proposals/define-bootstrapping.md) for both.
 
-| Library | What it describes | Status |
-|---|---|---|
-| [Standard](STANDARD.md) | How invocations wait, overlap, supersede each other or reuse work | Draft reference with ten candidate policies |
-| [UI](UI.md) | Activation, input, display, toggling and selection | Six draft controls |
-| [SQL](SQL.md) | Reading and changing rows, committing a transaction and recovering its outcome | Eight draft definitions |
+| Library | What it describes |
+|---|---|
+| [Standard](STANDARD.md) | Invocation policies, state and effect contracts, monitors and scenarios |
+| [UI](UI.md) | Activation, input, display, alerts, toggling and selection |
+| [SQL](SQL.md) | Reading and changing rows, committing a transaction and recovering its outcome |
 
 Each candidate has an HLPC `DEFINE` sketch. The sketches propose behaviour for review. `UNRESOLVED` marks a decision still to make, while `UNSPECIFIED` leaves the choice to whoever implements the definition.
 

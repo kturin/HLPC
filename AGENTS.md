@@ -18,6 +18,7 @@ Use the current repository as the baseline. Examples illustrate interpretations.
 
 ## How to work
 
+- Avoid restating the size of a changing collection in prose, headings, tables or comments. Refer to the items by name or link to the list that defines them. Keep numbers that carry meaning, such as a retry limit, a measured result or a decision identifier.
 - Distinguish accepted decisions, working proposals and open questions. The author decides what to adopt. Keep retired constructs out of active vocabulary.
 - Challenge assumptions with a compact example or counterexample. Compare composition, ordinary operations and reusable definitions before proposing a keyword.
 - Identify both deliberate freedom and accidental gaps. In particular, check what can still become observable after cancellation or failure.

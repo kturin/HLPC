@@ -17,7 +17,7 @@ The rules below concern prose within ordinary statements. [`VIBE`](../../SPECIFI
 
 ## What the draft already commits to
 
-The reference makes four commitments that any boundary rule must respect.
+Any boundary rule must respect the following commitments in the reference.
 
 1. **Prose is legitimate.** Section 1 of [SPECIFICATION.md](../../SPECIFICATION.md)
    lists `lowercase prose` as a form whose working convention is "contextual
@@ -72,7 +72,7 @@ statement and ends the previous span.
 
 An ALL-CAPS or PascalCase token inside an informal span is not a syntax error,
 but tooling reports it as a review item rather than silently interpreting it.
-Two readings were considered:
+The proposed and alternative readings differ in how tooling handles unfamiliar words.
 
 - **Permissive (proposed).** Tooling flags unknown ALL-CAPS and PascalCase
   tokens in ordinary statements, including their prose. A human confirms or
@@ -105,7 +105,7 @@ than the keyword that opened the statement and does not begin with a
 line-leading construct keyword. A less-indented line-leading keyword ends the
 span. `AND` or `OR` at a continuation position joins the expression rather than
 starting a new statement. This matches the form table's "Indentation | Nested
-scope or continuation of a statement" and the two-line `GUARANTEE` in
+scope or continuation of a statement" and the multiline `GUARANTEE` in
 [the Standard Library](../../libraries/STANDARD.md#a-search-already-in-progress). Whether a continuation may begin with an `AND` connector is a
 grammar question that section 2.1 leaves open; the proposal only states a
 working default.

@@ -44,7 +44,7 @@ Start with [Using HLPC](USAGE.md) to describe or review behaviour. See [Agent in
 | [MANIFESTO.md](MANIFESTO.md) | Founding identity, motivation, principles and non-goals |
 | [SPECIFICATION.md](SPECIFICATION.md) | Draft language reference: notation, state, effects, control, time, contracts |
 | [EXTENSION-GUIDE.md](EXTENSION-GUIDE.md) | How to write, apply and substitute extensions |
-| [Built-in libraries](libraries/README.md) | Draft definitions for [Standard](libraries/STANDARD.md) invocation policies, [UI controls](libraries/UI.md) and [SQL operations](libraries/SQL.md) |
+| [Built-in libraries](libraries/README.md) | [Standard policies and contracts](libraries/STANDARD.md), [UI controls](libraries/UI.md) and [SQL operations](libraries/SQL.md) |
 | [USAGE.md](USAGE.md) | Writing, refining, reviewing and recording intent |
 | [AGENT-INTEGRATION.md](AGENT-INTEGRATION.md) | Skill setup, permissions, handoffs and editor feedback |
 | [DESIGN-STATUS.md](design/DESIGN-STATUS.md) | Accepted decisions, decision log, working conventions, open questions and next experiments |

@@ -12,7 +12,7 @@ review.
 
 ## The bootstrap gap, stated concretely
 
-Three commitments in the current documents form a loop:
+The current drafts leave a circular dependency.
 
 1. `DEFINE` is a kernel construct ([SPECIFICATION.md](../../SPECIFICATION.md)
    section 2, Structure group), but its exact interpretation model is "under
@@ -42,29 +42,28 @@ before the sketch means anything.
 |---|---|---|---|
 | `Button` | [UI library](../../libraries/UI.md#button) and [instance](../../EXTENSION-GUIDE.md#2-domain-abstractions) | Object definition | State, activation and the click event, with instance properties bound by `DERIVE` |
 | `HttpEndpoint` | EXTENSION-GUIDE.md section 2 | Object definition | Same object model plus a `GUARANTEE` over request/response |
-| `Durable` | EXTENSION-GUIDE.md section 3 | Attached contract | Attaches to a `STATE` declaration (`WITH Durable`) |
-| `Idempotent(key)` | EXTENSION-GUIDE.md section 3 | Attached contract | Attaches to an `ACTION` declaration (`WITH Idempotent(...)`) |
+| `Durable` | [Standard Library](../../libraries/STANDARD.md#durable) | Attached contract | Attaches to a `STATE` declaration (`WITH Durable`) |
+| `Idempotent(key)` | [Standard Library](../../libraries/STANDARD.md#idempotentkey) | Attached contract | Attaches to an `ACTION` declaration (`WITH Idempotent(...)`) |
 | `DurableTransaction` | EXTENSION-GUIDE.md section 3 | Block extension | Encloses statements (`WITHIN`); the block semantics are "working notation" |
 | `First`, `Latest`, `Queue`, `Debounce` | the Standard Library | Invocation policies | An `invocation-policy` context: admission events ("invocation is attempted", "is accepted"), start events, a scope key, an "unfinished" predicate |
-| `Monitor` | EXTENSION-GUIDE.md section 5 | Interpretation context | Observations are assertions, not instructions; "observation does not alter observed behaviour" |
-| `Scenario` | EXTENSION-GUIDE.md section 5 | Interpretation context | `given:`/`steps:`/`expect:` are hypothetical, not live operations |
+| `Monitor` | [Standard Library](../../libraries/STANDARD.md#monitor) | Interpretation context | Observations are assertions, not instructions; "observation does not alter observed behaviour" |
+| `Scenario` | [Standard Library](../../libraries/STANDARD.md#scenario) | Interpretation context | `given:`/`steps:`/`expect:` are hypothetical, not live operations |
 | `DoorLock` | [building-access-control.hlpc](../../examples/building-access-control.hlpc) in the door lock declaration | Object definition | Full object model: `STATE`, `EVENT`, `SYNC ACTION`, `GUARANTEE`, `NOT GUARANTEED`, `UNSPECIFIED`; instantiated as `DoorLock lock` |
 
-The sketches fall into five kinds: object definitions, attached contracts,
-block extensions, invocation policies and interpretation contexts. The
+The table groups sketches by the role each definition plays. The
 bootstrap question is clearest for policies, monitors and scenarios. Other
 sketches also depend on working conventions. For example, `WITH` is a
 connector and [`WITHIN` remains open](../../GLOSSARY.md#words-used-in-the-corpus-but-not-yet-in-the-specifications-lists).
 Neither belongs to the kernel inventory.
 
-## Three bootstrap options
+## Bootstrap options
 
 ### Option 1: a trusted kernel floor for contexts
 
 A small fixed set of interpretation contexts is recognized by the reader and
 tooling convention rather than defined in HLPC. The floor would be
 `invocation-policy`, `monitor` and `scenario`. Definitions stay in-language;
-the interpretation of the three context names lives outside the language.
+the interpretation of those context names lives outside the language.
 
 - Cost: the trusted base cannot itself be expressed in HLPC, so part of the
   semantics is always "trust the reader".
@@ -115,18 +114,12 @@ open. D15 lets projects replace library definitions.
 
 ## What this proposal does not decide
 
-- Parameters, properties, local state, defaults and derived bindings stay open
-  (EXTENSION-GUIDE.md section 6, third bullet). The `Idempotent(key)` and
-  `Debounce(duration)` sketches need parameter binding, but this note does not
-  propose it.
-- Cross-module name resolution and versioning stay open (section 6, second
-  bullet).
-- Whether block extensions can constrain enclosed statements stays open
-  (section 6, fourth bullet); `DurableTransaction WITHIN` remains working notation.
-- The policy-composition algebra stays open (section 6, fifth bullet); see
-  [policy-composition.md](policy-composition.md) for the acceptance-versus-
-  initiation experiments.
-- No example, document or kernel vocabulary is edited by this note.
+The [open extension questions](../../EXTENSION-GUIDE.md#6-open-extension-questions)
+cover binding, name resolution, versioning, block extensions and policy
+composition. For example, `Idempotent(key)` and `Debounce(duration)` still need
+parameter binding, and `DurableTransaction WITHIN` remains working notation.
+The [composition experiments](policy-composition.md) explore acceptance and
+initiation separately.
 
 ## Question for review
 

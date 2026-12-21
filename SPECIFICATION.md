@@ -59,9 +59,9 @@ Refinement normally replaces the original wording. Carry forward the meaning, in
 
 ## 2. Candidate semantic kernel
 
-The following inventory has **53 candidate semantic constructs**, counting each compound construct as one. This is a working core, not a finalized reserved-word list. Connectors and standard policies are accounted for separately; domain concepts are never uppercase primitives simply because they are widely used.
+The inventory below describes the working kernel. Compound constructs appear under their full names. Connectors, library policies and domain concepts have separate roles. The vocabulary remains provisional.
 
-### Structure (6)
+### Structure
 
 | Construct | Intended meaning |
 |---|---|
@@ -72,7 +72,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `LIFETIME` | Specify temporal ownership of state, handlers and operations. |
 | `PER` | Scope state, a policy or a guarantee independently by a key. |
 
-### Values (5)
+### Values
 
 | Construct | Intended meaning |
 |---|---|
@@ -82,7 +82,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `SET` | Update a mutable value. |
 | `DERIVE` | Establish a persistent relationship between values. |
 
-### Operations (5)
+### Operations
 
 | Construct | Intended meaning |
 |---|---|
@@ -92,7 +92,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `SYNC` | Synchronous completion contract. |
 | `ASYNC` | Asynchronous completion contract, independent of effects. |
 
-### Reactivity (6)
+### Reactivity
 
 | Construct | Intended meaning |
 |---|---|
@@ -103,7 +103,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `CHANGES` | Detect a transition between distinct values. |
 | `BECOMES` | Detect entry into a condition or named state. |
 
-### Execution (6)
+### Execution
 
 | Construct | Intended meaning |
 |---|---|
@@ -114,7 +114,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `FINALLY` | Define cleanup associated with termination. |
 | `ATOMIC` | Establish observable indivisibility within a stated boundary. |
 
-### Control flow (10)
+### Control flow
 
 | Construct | Intended meaning |
 |---|---|
@@ -129,7 +129,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `RETURN` | Complete an operation with a value or outcome. |
 | `RETURNS` | Declare a result contract. |
 
-### Time (3)
+### Time
 
 | Construct | Intended meaning |
 |---|---|
@@ -137,7 +137,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `AFTER` | Establish succession or delay. |
 | `EVERY` | Establish periodic behaviour. |
 
-### Contracts (4)
+### Contracts
 
 | Construct | Intended meaning |
 |---|---|
@@ -146,7 +146,7 @@ The following inventory has **53 candidate semantic constructs**, counting each 
 | `INVARIANT` | Require a property to hold throughout a defined observation scope. |
 | `FORBID` | Explicitly exclude a behaviour or state. |
 
-### Intent and knowledge (8)
+### Intent and knowledge
 
 | Construct | Intended meaning |
 |---|---|

@@ -1,8 +1,8 @@
 # HLPC Standard Library
 
-*HLPC v0.2.2 · Draft · Invocation policies*
+*HLPC v0.2.2 · Draft · Reusable behaviour*
 
-The Standard Library collects ordinary [extensions](../EXTENSION-GUIDE.md) that apply across domains. The ten policies below are candidates. Their names and contracts remain open to review. Projects may [supply their own definitions](README.md#substituting-a-library).
+The Standard Library collects ordinary [extensions](../EXTENSION-GUIDE.md) that apply across domains. It covers [invocation policies](#choosing-a-policy), [state and effect contracts](#state-and-effect-contracts), and [observation and scenarios](#observation-and-scenarios). The definitions remain open to review. Projects may [supply their own definitions](README.md#substituting-a-library).
 
 ## Choosing a policy
 
@@ -156,3 +156,57 @@ Both readings can produce the same provider calls. Delayed acceptance suits a pr
 Restoring the [search guarantee](#a-search-already-in-progress) rules out A publishing at 100 ms. It still leaves B's lifecycle open. If the handler runs late, even acceptance on submission leaves a gap between the input change and submission. An application can invalidate old results at the input change itself, independently of when it accepts new work. The [map example](../EXAMPLES.md#can-an-old-lookup-enable-retry) illustrates how to check publication separately. Neither reading requires the provider to stop work.
 
 The [policy composition experiments](../design/proposals/policy-composition.md) try the same delay with `First` and ask whether a queued job keeps its place during a retry.
+
+## State and effect contracts
+
+### Durable
+
+Attach `Durable` to state that must survive a restart. In [building access control](../examples/building-access-control.hlpc), the controller needs its unsent audit entries after a power cycle.
+
+```hlpc
+DEFINE Durable
+    GUARANTEE committed state survives process termination and machine restart
+    UNSPECIFIED persistence mechanism
+```
+
+The contract covers committed state. It leaves the commit point to the application and makes no promise about destruction of the storage medium.
+
+### Idempotent(key)
+
+Attach `Idempotent` to an operation whose declared effects must occur at most once for a logical key. In [checkout](../examples/payment-checkout.hlpc), two attempts to fulfil the same order share an order identifier even if they run on different servers.
+
+```hlpc
+DEFINE Idempotent(key)
+    GUARANTEE repeated accepted invocations with same logical key
+        do not duplicate declared observable effects
+    UNRESOLVED retention and repeated-result contract unless provided
+```
+
+`First` alone cannot protect against a second attempt after the first finishes. Specify which effects the key covers and how long the system recognizes it. A caller may still receive a different response on a later attempt.
+
+## Observation and scenarios
+
+### Monitor
+
+A monitor states what an observer should find at a particular point. For example, the [greenhouse monitor](../examples/greenhouse.hlpc) checks the daily water total when an irrigation run finishes. Recording missing water belongs to the controller.
+
+```hlpc
+DEFINE Monitor
+    GUARANTEE observation does not alter observed behaviour
+    UNSPECIFIED observation mechanism
+```
+
+### Scenario
+
+A scenario describes a hypothetical sequence and its expected observations. The [Undo archive scenario](../examples/undo-archive.hlpc) asks what happens when an old timer fires after the same message has been archived again.
+
+```hlpc
+DEFINE Scenario
+    given: initial conditions
+    steps: hypothetical occurrences and operations
+    expect: propositions about specified observations
+    GUARANTEE hypothetical operations cannot affect live system
+    UNSPECIFIED verification mechanism
+```
+
+The [extension guide](../EXTENSION-GUIDE.md#5-alternative-interpretation-contexts) shows both forms in use. How tools interpret their contents remains [an open question](../design/proposals/define-bootstrapping.md).

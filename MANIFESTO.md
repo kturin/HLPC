@@ -48,7 +48,7 @@ An unresolved decision is not delegated permission. A preference is not a requir
 
 ## III. Design principles
 
-The first two principles were expressly adopted in the founding discussion. Primacy of intent is the author's explicit positioning. The remaining principles are the working synthesis of our discussions, with detailed wording subject to review.
+The author expressly adopted selective precision and semantic orthogonality in the founding discussion and identifies intent as the primary concern. The remaining principles are the working synthesis of our discussions, with detailed wording subject to review.
 
 | # | Principle | Formulation |
 |---|---|---|

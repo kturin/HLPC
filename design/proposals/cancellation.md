@@ -1,7 +1,7 @@
 # What can an observer rely on after cancellation?
 
 **Open proposal for the [greenhouse example](../../examples/greenhouse.hlpc).**
-Keep two promises local to this module. A sensor alarm survives cancellation
+Keep the alarm and water accounting guarantees local to this module. A sensor alarm survives cancellation
 of the run that detected the fault. When an observer sees the run finish,
 the daily total already includes the water delivered by that run.
 

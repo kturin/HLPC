@@ -2,8 +2,8 @@
 """Checklist automation for the HLPC example corpus.
 
 Implements the automatable parts of the consistency checklist in
-EXAMPLES.md, plus three repo-level invariants (version labels, the kernel
-construct count, and link/anchor validity). Stdlib only; Python 3.9+.
+EXAMPLES.md, plus checks for version labels, kernel vocabulary
+agreement and link validity. Stdlib only; Python 3.9+.
 
 Automated (with file:line findings):
   - VIBE bodies are prose and excluded from the following code checks.
@@ -23,9 +23,8 @@ Automated (with file:line findings):
     but states no PER scope in the same statement block is advisory.
   - Version labels: line 1 of every examples/*.hlpc carries the repo
     draft version (from SPECIFICATION.md).
-  - Kernel count: the "N candidate semantic constructs" figure in
-    SPECIFICATION.md, the row count of its section 2 tables, the glossary
-    heading figure and the glossary kernel row count must all agree.
+  - Kernel vocabulary: the specification and glossary must list the same
+    construct names without duplicates.
   - Links: every relative Markdown link and image in tracked .md files
     (repo root, libraries/, diagrams/, design/ and its subdirectories) resolves, and every #anchor
     matches a GitHub slug of a heading in the target file.
@@ -118,6 +117,18 @@ def backtick_tokens(text: str) -> list[str]:
     return re.findall(r"`([^`]+)`", text)
 
 
+def kernel_names(text: str, source: str) -> set[str]:
+    """Read construct names from the first column, ignoring mentions in prose."""
+    names = set()
+    for name in re.findall(r"^\|\s*`([A-Z]+(?: [A-Z]+)*)`\s*\|", text, re.M):
+        if name in names:
+            raise ValueError(f"{source}: duplicate kernel construct {name}")
+        names.add(name)
+    if not names:
+        raise ValueError(f"{source}: no kernel construct rows found")
+    return names
+
+
 def parse_vocabulary(findings: list[Finding]) -> dict:
     """Parse kernel, connectors, pending words and extension names."""
     vocab: dict = {"kernel": set(), "connectors": set(), "pending": set(),
@@ -129,12 +140,16 @@ def parse_vocabulary(findings: list[Finding]) -> dict:
 
         kernel_section = section(spec, "## 2. Candidate semantic kernel",
                                  "### 2.1")
-        kernel = [t for t in backtick_tokens(kernel_section)
-                  if WORD_RE.fullmatch(t.replace(" ", ""))]
-        # Only table rows count; filter to tokens that look like constructs.
-        kernel = [t for t in kernel
-                  if re.fullmatch(r"[A-Z][A-Z ]*", t) and len(t) > 1]
-        vocab["kernel"] = set(kernel)
+        kernel = kernel_names(kernel_section, "SPECIFICATION.md")
+        vocab["kernel"] = kernel
+        glossary_kernel = kernel_names(
+            section(glossary, "## Kernel constructs", "## Connectors"),
+            "GLOSSARY.md")
+        for source, missing in (("GLOSSARY.md", kernel - glossary_kernel),
+                                ("SPECIFICATION.md", glossary_kernel - kernel)):
+            if missing:
+                findings.append(Finding(source, 0, "ERROR",
+                                        "missing kernel entries: " + ", ".join(sorted(missing))))
 
         conn_section = section(glossary, "## Connectors",
                                "## Reusable vocabulary")
@@ -444,32 +459,6 @@ def check_version_labels(findings: list[Finding]):
                 "version label)"))
 
 
-def check_kernel_count(findings: list[Finding]):
-    spec = (ROOT / "SPECIFICATION.md").read_text(encoding="utf-8")
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
-    counts = {}
-    m = re.search(r"\*\*(\d+) candidate semantic constructs\*\*", spec)
-    if m:
-        counts["SPECIFICATION intro figure"] = int(m.group(1))
-    kernel_section = section(spec, "## 2. Candidate semantic kernel",
-                             "### 2.1")
-    counts["SPECIFICATION section 2 rows"] = len(
-        re.findall(r"^\|\s*`[A-Z][A-Z ]*`\s*\|", kernel_section, re.M))
-    m = re.search(r"## Kernel constructs \((\d+) candidates\)", glossary)
-    if m:
-        counts["GLOSSARY heading figure"] = int(m.group(1))
-    glossary_section = section(glossary, "## Kernel constructs",
-                               "## Connectors")
-    counts["GLOSSARY kernel rows"] = len(
-        re.findall(r"^\|\s*`[A-Z][A-Z ]*`\s*\|", glossary_section, re.M))
-    values = set(counts.values())
-    if len(values) > 1 or not values:
-        detail = ", ".join(f"{k}: {v}" for k, v in counts.items())
-        findings.append(Finding("SPECIFICATION.md/GLOSSARY.md", 0, "ERROR",
-                                f"kernel construct count disagreement "
-                                f"({detail})"))
-
-
 # --------------------------------------------------------------------------
 # Link and anchor check
 # --------------------------------------------------------------------------
@@ -576,7 +565,6 @@ def main() -> int:
         check_effect_contracts(unit, findings)
         check_policy_scope(unit, vocab, findings)
     check_version_labels(findings)
-    check_kernel_count(findings)
     check_links(findings)
 
     findings.sort(key=lambda f: (f.path, f.line, f.severity))
@@ -603,7 +591,7 @@ def main() -> int:
 
     print("\nAutomated: checklist 1 (vocabulary), 3 (PascalCase), "
           "6 (effect contracts), 7 (policy scope); version labels; "
-          "kernel count; links and anchors.")
+          "kernel vocabulary agreement; links and anchors.")
     print("Human judgment: checklist 2 (removed constructs: no inventory), "
           "4 (called operations: prose noise), 5 (causal chains), "
           "8 (guarantee derivability), 9 (EXAMPLES.md rows).")

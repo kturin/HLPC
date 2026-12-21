@@ -33,7 +33,7 @@ WHEN login-button.clicked
 
 This distinguishes persistent property relationships from imperative effects. `show(alert)` is a domain operation; `DERIVE visible = condition` is a persistent relationship. A plain `=` in an instance is provisionally an initial/configuration value; use `DERIVE` when continuous dependency is intended. Property overrides, default values, ownership and parameter binding need more design.
 
-A different domain:
+For a project-specific example, define an HTTP endpoint and then bind its path and method.
 
 ```hlpc
 DEFINE HttpEndpoint
@@ -52,11 +52,9 @@ No framework or runtime is implied. Extensions can also be contracts attached to
 
 ## 3. Persistence, repeatability and transactions
 
-```hlpc
-DEFINE Durable
-    GUARANTEE committed state survives process termination and machine restart
-    UNSPECIFIED persistence mechanism
+Use the Standard Library’s [Durable](libraries/STANDARD.md#durable) on state and [Idempotent](libraries/STANDARD.md#idempotentkey) on an operation. The contracts answer different questions. Can the application recover a record after restart? Can it repeat a request without duplicating an effect?
 
+```hlpc
 STATE payment-attempts = []
     WITH Durable
 ```
@@ -64,17 +62,14 @@ STATE payment-attempts = []
 The illustrated durability boundary does not promise survival of storage destruction or other unspecified failures.
 
 ```hlpc
-DEFINE Idempotent(key)
-    GUARANTEE repeated accepted invocations with same logical key
-        do not duplicate declared observable effects
-    UNRESOLVED retention and repeated-result contract unless provided
-
 ASYNC ACTION fulfill-order(order-id)
     WITH Idempotent(order-id)
     perform fulfillment
 ```
 
 Idempotency differs from local overlap protection: repeated invocations can happen days later, on different servers, or after a crash. A key, durable identity retention, concurrency behaviour, failure handling and the precise effect must be defined when significant. Equal return values are not automatically implied.
+
+A project can define a more specific contract for a block of operations. This one belongs to checkout.
 
 ```hlpc
 DEFINE DurableTransaction
@@ -106,23 +101,12 @@ When writing a policy, describe what happens on an attempt, on acceptance and wh
 
 ## 5. Alternative interpretation contexts
 
-`Monitor` and `Scenario` are accepted as extension concepts rather than reserved constructs. They suggest that a definition may describe not just an object but the semantic role of its contents.
+The Standard Library sketches [Monitor and Scenario](libraries/STANDARD.md#observation-and-scenarios). D13 establishes both as extension concepts. They suggest that a definition may describe not just an object but the semantic role of its contents.
 
 ```hlpc
-DEFINE Monitor
-    GUARANTEE observation does not alter observed behaviour
-    UNSPECIFIED observation mechanism
-
 Monitor lookup-consistency
     WHEN address-published(result)
         expect: result.location is current-location
-
-DEFINE Scenario
-    given: initial conditions
-    steps: hypothetical occurrences and operations
-    expect: propositions about specified observations
-    GUARANTEE hypothetical operations cannot affect live system
-    UNSPECIFIED verification mechanism
 
 Scenario stale-result
     given:

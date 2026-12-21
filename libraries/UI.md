@@ -1,8 +1,8 @@
 # HLPC UI Library
 
-*HLPC v0.2.2 · Draft · Six candidate controls*
+*HLPC v0.2.2 · Draft · Candidate controls*
 
-These [ordinary extensions](README.md) describe what users can observe when they interact with a control. The sketches leave rendering, layout and input devices open.
+These [ordinary extensions](README.md) describe what users can observe when they interact with a control. Shape preferences apply only to the visible selection indicator. The label, interactive area and input method remain open.
 
 ## Button
 
@@ -51,12 +51,25 @@ DEFINE Panel
     UNSPECIFIED layout and styling
 ```
 
+## Alert
+
+An alert draws attention to a condition. The [login form](../examples/login.hlpc) binds each alert’s visibility to a particular problem, so correcting the password can clear its warning without hiding an unrelated error.
+
+```hlpc
+DEFINE Alert
+    STATE visible = false
+    GUARANTEE while visible the alert communicates its associated condition
+    FORBID presenting the alert while hidden
+    UNSPECIFIED wording, styling and announcement mechanism
+```
+
 ## RadioButton
 
 A group shares one selection. Each button represents a distinct value in that group.
 
 ```hlpc
 DEFINE RadioButton(group, value)
+    PREFER a circular on-screen selection indicator
     REQUIRE value is unique within group
     DERIVE selected = group.selection equals value
     WHEN user chooses this button
@@ -71,6 +84,7 @@ This draft treats a mixed state as a summary of several choices. For example, so
 
 ```hlpc
 DEFINE Checkbox
+    PREFER a square on-screen selection indicator
     STATE checked = false
     STATE indeterminate = false
     WHEN user toggles the checkbox

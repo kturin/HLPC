@@ -21,7 +21,7 @@
 | D13 | Ordinary modules and reactive handlers express system behaviour; `Monitor` and `Scenario` are extension concepts. |
 | D14 | Explore `DEFINE` for in-language reusable semantic concepts. The direction is endorsed; its semantics are not settled. |
 
-The motto “Formal until not formal, but formally obvious when not formal” and language-of-intent framing come directly from the project author. The ten principles in the manifesto are a working synthesis; they have not all been separately ratified. Removed keyword alternatives are deliberately excluded from the active documents.
+The motto “Formal until not formal, but formally obvious when not formal” and language-of-intent framing come directly from the project author. The [manifesto’s design principles](../MANIFESTO.md#iii-design-principles) include a working synthesis of the discussions. Check the accepted decisions above for their status. Removed keyword alternatives are deliberately excluded from the active documents.
 
 ## Working conventions selected for this draft
 
@@ -35,8 +35,8 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 | `AWAIT` event versus `AWAIT UNTIL` | Subsequent occurrence versus current-or-future condition; provisional details. |
 | Logical cancellation | Invalidates ordinary continuations, does not imply reversal of external effects; cleanup semantics open. |
 | Unspecified omitted timing | No implied synchronous contract; context may refine it. |
-| Candidate kernel of 53 constructs | Working inventory excluding connectors, policies and unresolved `FLOW`. Not final vocabulary. |
-| `VIBE` on one line or with an indented body | Both forms allow indented continuation under D17. |
+| [Candidate kernel](../SPECIFICATION.md#2-candidate-semantic-kernel) | Working inventory excluding connectors, policies and unresolved `FLOW`. Not final vocabulary. |
+| `VIBE` on one line or with an indented body | Indented prose continues the passage under D17. |
 | `WITH Durable`, `Idempotent(key)`, `DurableTransaction WITHIN boundary` | Reusable effect/lifetime/consistency contracts; syntax experimental. |
 
 ## Open design agenda
@@ -114,7 +114,7 @@ Decisions D01 to D14 above predate this log.
 - **Question:** Does a passage continue when its first line already contains prose?
 - **Options considered:** Limiting blocks to bare markers would make readers reclassify the next line when text moves onto the marker line.
 - **Decision:** Include all deeper lines in the passage in either form. This refines D16 and leaves its interpretive role unchanged. The draft containing the expanded kernel is v0.2.2.
-- **Reasoning:** A line break should preserve the author's meaning. A new draft label distinguishes the 53-construct inventory from the previous snapshot.
+- **Reasoning:** A line break should preserve the author's meaning. A new draft label distinguishes the kernel with `VIBE` from the previous snapshot.
 - **Affects:** [VIBE notation](../SPECIFICATION.md#12-vibe), [highlighter](../examples/highlighter.hlpc), [checker](../tools/check_examples.py) and version labels.
 - **Decided by:** The author.
 
@@ -127,6 +127,14 @@ Decisions D01 to D14 above predate this log.
 - **Decision:** Add `Input` and `Panel` to the UI drafts. Keep `Map` and `Pay` local. Use `DurableTransaction` in the guide and checkout, reserving `Transaction` for the SQL sketch in these examples.
 - **Reasoning:** The controls recur across examples. Checkout relies on serialization and restart durability, while the SQL draft leaves isolation open.
 - **Affects:** [UI](../libraries/UI.md), [SQL](../libraries/SQL.md), [extension guide](../EXTENSION-GUIDE.md#3-persistence-repeatability-and-transactions), glossary and checkout. Individual definition bodies remain proposals.
+- **Decided by:** The author.
+
+### D19 — Preferred shapes for on-screen selection indicators
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Decision:** Use `PREFER a circular on-screen selection indicator` for [RadioButton](../libraries/UI.md#radiobutton) and `PREFER a square on-screen selection indicator` for [Checkbox](../libraries/UI.md#checkbox).
+- **Reasoning:** A preference communicates the intended appearance while leaving the final rendering to the implementer.
 - **Decided by:** The author.
 
 ## Change discipline

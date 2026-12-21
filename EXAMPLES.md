@@ -10,13 +10,13 @@ Each file expresses a separate intent. The examples range from sketches to detai
 | [Reverse geocoding](examples/reverse-geocoding.hlpc) | Reactive input, latest-only results, debounce and invalidation | Explicit shared scope; provider details delegated |
 | [Queued exports](examples/queued-exports.hlpc) | [Does an export keep its place during a retry?](design/proposals/policy-composition.md) Cancellation while queued, waiting or rendering | One session, two attempts at most. Rendering can continue privately after cancellation. |
 | [Draft recovery](USAGE.md#from-vibe-to-a-proposal) (in the usage guide) | Refine a standalone `VIBE` into a proposed guarantee and open questions | The author still decides what to adopt |
-| [Undo archive](examples/undo-archive.hlpc) | Work in progress with both forms of `VIBE`. A stale timer or tap must leave the latest offer alone. | One local inbox. Timer argument capture is explicit here and [open in general](SPECIFICATION.md#61-starting-versus-awaiting). The five-second delay is provisional. |
+| [Undo archive](examples/undo-archive.hlpc) | Work in progress with standalone and inline `VIBE`. A stale timer or tap must leave the latest offer alone. | One local inbox. Timer argument capture is explicit here and [open in general](SPECIFICATION.md#61-starting-versus-awaiting). The five-second delay is provisional. |
 | [HLPC highlighter](examples/highlighter.hlpc) | Lower-level parsing mixed with prose, including keywords inside `VIBE` | Tolerant structure, not a complete grammar |
 | [Intent editor](examples/intent-editor.hlpc) | Parallel analysis/review/save concerns, streams, snapshots, version checks | Unresolved conflict UI and recovery details |
 | [Browser JavaScript event loop](examples/javascript-event-loop.hlpc) | Explanatory intent, task/microtask sequencing and host boundaries | Simplified browser model, not normative HTML/ECMAScript specification |
 | [Marketplace checkout](examples/payment-checkout.hlpc) | Multi-provider payments, refresh, duplicate submissions, durable identity, external outcomes and scenarios | Design sketch, not a production/payment compliance specification |
 | [Three-way settings merge](examples/three-way-merge.hlpc) | Pure computation with local scratch maps, explicit conflicts and a distinction between deletion and a stored empty value | Independent scalar settings only. Conflict resolution belongs to the caller. |
-| [Greenhouse control](examples/greenhouse.hlpc) | Outcome model with FINISHES, a push safety stream against a pull irrigation scan, an irreversible action with guaranteed cleanup, sensor fail-safe direction and policy scope | One greenhouse, two zones. Plant physiology, control algorithm and hardware delegated. Stream backpressure and reading order unresolved. |
+| [Greenhouse control](examples/greenhouse.hlpc) | Outcome model with FINISHES, a push safety stream against a pull irrigation scan, an irreversible action with guaranteed cleanup, sensor fail-safe direction and policy scope | One greenhouse with independently monitored zones. Plant physiology, control algorithm and hardware delegated. Stream backpressure and reading order unresolved. |
 | [Building access control](examples/building-access-control.hlpc) | Time-dependent admission, stale credentials, cancellation and physical effects | One door. Audit failure, conflicting emergency requirements and clock drift need decisions before implementation. |
 
 ## Beyond software
@@ -46,7 +46,7 @@ In [reverse geocoding](examples/reverse-geocoding.hlpc), lookup A is pending. Th
 | Valid | An ordinary outcome that would take the `OTHERWISE` branch | Retry stays disabled. A stale `failure` would enable it for B. |
 | Invalid | Either outcome | The status stays `idle`. Even after the delay, B must never set `pending` or call the provider. |
 
-Checking the address alone misses the second case. The derived address filters old revisions, but the retry button reads the status. The atomic check after `AWAIT` protects both writes. These cases use returned values and leave open how a timeout reaches the caller.
+Checking the address alone misses the second case. The derived address filters old revisions, but the retry button reads the status. The atomic check after `AWAIT` protects the result and status updates. These cases use returned values and leave open how a timeout reaches the caller.
 
 Now let a current lookup fail and enable retry. Suppose two click handlers pass the enabled check before either retry sets `pending`. The first starts a provider call. The second then submits a retry that supersedes the first. Both carry the same revision, so the revision check alone would let a late success from the first overwrite the second's state. The supersession guarantee forbids that write. An implementation that serializes the handlers through the first `pending` update avoids this race.
 
@@ -54,7 +54,7 @@ The map explicitly requires immediate invalidation. The [policy comparison](libr
 
 ## Consistency checklist
 
-Run through this list whenever an example, the specification or the extensions change. Run `python tools/check_examples.py` for vocabulary, naming, effect and policy checks, version labels, kernel counts and links. Review the remaining questions by hand, especially whether each guarantee follows from the sketch.
+Run through this list whenever an example, the specification or the extensions change. Run `python tools/check_examples.py` for vocabulary, naming, effect and policy checks, version labels, agreement between the specification and glossary and links. Review the remaining questions by hand, especially whether each guarantee follows from the sketch.
 
 1. Each language keyword or phrase (excluding acronyms in contextual prose) is a kernel construct or a connector in [SPECIFICATION.md](SPECIFICATION.md), or is listed in [GLOSSARY.md](GLOSSARY.md) under words that still need a decision.
 2. No removed construct is used. Check [design status](design/DESIGN-STATUS.md) for accepted decisions and open proposals.

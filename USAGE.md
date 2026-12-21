@@ -192,7 +192,7 @@ When the task authorizes implementation, treat each kind of statement differentl
 
 ## Name your project's own concepts
 
-Keep the three namespaces apart. Uppercase belongs to HLPC. Use PascalCase for your reusable concepts, such as `Invoice` or `RateLimited`, and kebab-case for application identifiers, such as `submit-order`. Do not invent uppercase keywords. When a project concept needs a contract, describe it with `DEFINE` or in prose next to the first use, and note that `DEFINE` is still experimental. Where the host authorizes it, collect these definitions in one place so that every reader resolves a name the same way. Otherwise, keep them with the response or artifact that uses them.
+Keep the naming conventions distinct. Uppercase belongs to HLPC. Use PascalCase for your reusable concepts, such as `Invoice` or `RateLimited`, and kebab-case for application identifiers, such as `submit-order`. Do not invent uppercase keywords. When a project concept needs a contract, describe it with `DEFINE` or in prose next to the first use, and note that `DEFINE` is still experimental. Where the host authorizes it, collect these definitions in one place so that every reader resolves a name the same way. Otherwise, keep them with the response or artifact that uses them.
 
 If you need a distinction the draft cannot express, write it in plain prose and flag it. HLPC accepts prose as intent. A small example of the gap is also a useful contribution to the language; see [contributing](CONTRIBUTING.md).
 

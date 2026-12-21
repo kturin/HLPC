@@ -6,7 +6,7 @@ This glossary gives a one-line meaning for each construct in the draft. It is a 
 
 When a construct is added, removed or changes meaning, update this file in the same change.
 
-## Kernel constructs (53 candidates)
+## Kernel constructs
 
 Status of every row: candidate kernel construct in this draft, not a final reserved word.
 
@@ -123,7 +123,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 
 ## Reusable vocabulary (extensions, PascalCase)
 
-A **built-in library** is a collection of ordinary extensions supplied with HLPC. Projects may substitute their own definitions. The [Standard Library](libraries/STANDARD.md) describes the candidate invocation policies below. Other entries illustrate reusable vocabulary across domains.
+A **built-in library** is a collection of ordinary extensions supplied with HLPC. Projects may substitute their own definitions. The [Standard Library](libraries/STANDARD.md) covers invocation policies, state and effect contracts, monitors and scenarios.
 
 These are not kernel constructs. Their notation, such as `WITH Latest`, is a working choice. See [EXTENSION-GUIDE.md](EXTENSION-GUIDE.md).
 
@@ -139,10 +139,11 @@ These are not kernel constructs. Their notation, such as `WITH Latest`, is a wor
 | `Timeout(duration)` | Bounds waiting or execution at a stated boundary. |
 | `Retry` | Repeats specified unsuccessful outcomes under a bounded policy. |
 | `Cache(duration)` | Reuses earlier results while they remain valid. |
-| `Idempotent(key)` | Repeated effects with the same identity have the effect of one. |
-| `Durable` | Survives the stated kinds of failure. |
+| `Idempotent(key)` | [Repeated invocations](libraries/STANDARD.md#idempotentkey) with the same logical key cannot duplicate declared effects. |
+| `Durable` | [Committed state](libraries/STANDARD.md#durable) survives process termination and machine restart. |
 | `DurableTransaction` | [Checkout contract](EXTENSION-GUIDE.md#3-persistence-repeatability-and-transactions) for all-or-nothing durable changes, serialization of declared conflicts and restart durability. |
-| `Monitor`, `Scenario` | Extension concepts accepted in D13 and [illustrated in the guide](EXTENSION-GUIDE.md#5-alternative-interpretation-contexts) for observation and hypothetical tests. |
+| `Monitor` | [Observes behaviour](libraries/STANDARD.md#monitor) without altering it. |
+| `Scenario` | [Describes hypothetical steps](libraries/STANDARD.md#scenario) and expected observations without affecting the live system. |
 
 The [UI](libraries/UI.md) and [SQL](libraries/SQL.md) libraries propose these domain definitions.
 
@@ -150,6 +151,7 @@ The [UI](libraries/UI.md) and [SQL](libraries/SQL.md) libraries propose these do
 |---|---|
 | `Input` | Accepts edits into a local value or reports them to the owner of bound content. |
 | `Panel` | Presents its current content while visible. |
+| `Alert` | Communicates a condition while visible. |
 | `Button` | Reports activation while visible and enabled. |
 | `RadioButton(group, value)` | Represents one option in a group with at most one selection. |
 | `Checkbox` | Toggles a choice and can display a mixed state. |
