@@ -21,7 +21,7 @@ The current drafts leave a circular dependency.
    section 1).
 2. The Standard Library sketches policies in HLPC, including
    `DEFINE First AS invocation-policy` and the `Latest`, `Queue` and
-   `Debounce` sketches in [Standard Library](../../libraries/STANDARD.md#definition-sketches).
+   `Debounce` sketches in [Standard Library](../../libraries/STANDARD.md#invocation-policies).
 3. Those sketches depend on an interpretation context that HLPC does not
    define. The Standard Library says so directly: "The `invocation-policy`
    interpretation context, admission and start event vocabulary still need

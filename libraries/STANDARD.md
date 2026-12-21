@@ -2,59 +2,45 @@
 
 *HLPC v0.2.2 · Draft · Reusable behaviour*
 
-The Standard Library collects ordinary [extensions](../EXTENSION-GUIDE.md) that apply across domains. It covers [invocation policies](#choosing-a-policy), [state and effect contracts](#state-and-effect-contracts), and [observation and scenarios](#observation-and-scenarios). The definitions remain open to review. Projects may [supply their own definitions](README.md#substituting-a-library).
+Choose an [invocation policy](#invocation-policies) to control when work starts or overlaps, a [state or effect contract](#state-and-effect-contracts) to describe what survives or repeats, or a [monitor or scenario](#observation-and-scenarios) to check an expectation.
 
-## Choosing a policy
+These [ordinary extensions](../EXTENSION-GUIDE.md) are draft definitions. [D20](../design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) settles [how Latest and Debounce work together](#when-does-a-new-search-supersede-the-old-one). Projects may [supply their own definitions](README.md#substituting-a-library).
 
-Start with what an observer should see when two requests arrive close together. Where requests compete, identify which ones share a scope. For example, `PER folder` lets exports to different folders proceed independently.
+## Invocation policies
 
-| Policy | Intended behaviour | Question to settle in the contract | Parameters to consider |
-|---|---|---|---|
-| `Latest` | Each accepted invocation supersedes earlier unfinished work in its scope. Superseded work loses permission to publish results. | When does a new request count as accepted? | scope, acceptance time, cancellation boundary |
-| `First` | Ignore new attempts while an accepted invocation in the scope remains unfinished. | Does time spent waiting to start count? | scope, what counts as unfinished |
-| `Queue` | Start accepted work in order, one invocation at a time in each scope. | Does a job keep its place during a retry delay? | capacity, overflow, admission, fairness |
-| `Parallel` | Allow independent invocations to overlap. | Must results appear in submission order? | concurrency limit, result ordering |
-| `Debounce(duration)` | Replace the waiting request on each new attempt. Start the survivor after the quiet period. | Can continuous input postpone the start indefinitely? | clock, leading/trailing edge, maximum wait |
-| `Throttle(duration)` | Limit how frequently work starts. | Which request, if any, survives a burst? | leading/trailing edge, dropped/coalesced work |
-| `Share` | Let equivalent requests use the same work in progress. | What happens when one caller cancels its wait? | equivalence key, cancellation ownership |
-| `Cache(duration)` | Reuse a previously obtained result while it remains valid. | What invalidates a result before expiry? | key, expiry, invalidation, failure policy |
-| `Timeout(duration)` | Bound the wait or execution at a specified boundary. | Can an external operation still take effect after the timeout? | start point, outcome, external cancellation |
-| `Retry` | Repeat eligible unsuccessful attempts up to a stated limit. | Which effects can safely be repeated? | attempts, backoff, identity, eligible failures |
+An **attempt** requests work. **Acceptance** means the system has taken responsibility for that invocation. **Initiation** is when its body starts. An accepted invocation can finish by cancellation before its body starts.
 
-## A search already in progress
+A **scope** identifies which invocations compete. For example, `PER folder` lets exports to different folders proceed independently. The `invocation-policy` interpretation context, admission and start event vocabulary still need definition.
 
-Search A is running. The user submits B. A returns 100 ms into B's 300 ms quiet period.
+### Latest
 
-- `Debounce(300ms)` delays B. On its own it leaves A free to publish.
-- `Latest` prevents A from publishing once B is accepted. A's provider may still finish the request.
-- Together, the outcome depends on when B is accepted. The [search comparison](#when-does-a-new-search-supersede-the-old-one) explores both readings.
-
-If the display must reflect the new input immediately, state that requirement directly.
+An accepted invocation immediately supersedes earlier unfinished invocations in the same scope. They lose permission to publish results, including errors and status updates. A provider may still finish its physical work. With [Debounce](#debounceduration) on the same invocation and no other admission rule, acceptance occurs at submission.
 
 ```hlpc
-WHEN search-input CHANGES
-    START search(search-input)
-        WITH Latest
-        WITH Debounce(300ms)
-        PER search-session
-
-GUARANTEE previous searches become ineligible to publish
-    immediately on input change, including during debounce
+DEFINE Latest AS invocation-policy
+    GUARANTEE acceptance occurs on submission when combined directly with Debounce
+        on the same invocation without other admission constraints
+    WHEN invocation is accepted
+        CANCEL previous unfinished invocations in same scope
+    GUARANTEE superseded invocations cannot publish results
 ```
 
-In the [map example](../EXAMPLES.md#can-an-old-lookup-enable-retry), this protects the Retry button as well as the address. An obsolete failure could otherwise enable Retry for a location that has never been searched.
+### Debounce(duration)
 
-## A job waiting to retry
+Wait for a quiet period of `duration` before starting the body. Each new attempt replaces the waiting request and resets the timer. Continuous input can postpone the start indefinitely. On its own this policy leaves running work free to publish. With [Latest](#latest), replacing an accepted waiting invocation cancels it.
 
-The [export desk](../examples/queued-exports.hlpc) queues the whole job per folder and retries only the private rendering step. The first job keeps its place during the delay, and a retry cannot append the same document twice. Queuing each attempt separately would let another job pass during the delay.
+```hlpc
+DEFINE Debounce(duration) AS invocation-policy
+    WHEN invocation is attempted
+        replace waiting invocation with newest invocation
+        reset quiet period
+    WHEN quiet period reaches duration AND a live invocation is waiting
+        START the body of the waiting invocation
+```
 
-See the [composition experiments](../design/proposals/policy-composition.md) for alternative orderings. A timeout may leave an external outcome unknown. Retrying an effectful operation requires preserving its logical identity when the effect must occur only once.
+### First
 
-## Definition sketches
-
-Each sketch proposes one reading of the policy in isolation. The table above lists choices a project may need to specify differently.
-
-### Admission and overlap
+Keep the first accepted invocation in a scope and ignore competing attempts until it finishes. Ignored attempts do not run later. Whether an edit enters this scope before a quiet period depends on [where the delay occurs](../design/proposals/policy-composition.md#does-the-first-edit-win-a-quiet-period).
 
 ```hlpc
 DEFINE First AS invocation-policy
@@ -62,12 +48,13 @@ DEFINE First AS invocation-policy
         accept invocation IF no accepted invocation is unfinished
         OTHERWISE ignore invocation
     INVARIANT at most one accepted unfinished invocation PER scope
+```
 
-DEFINE Latest AS invocation-policy
-    WHEN invocation is accepted
-        CANCEL previous unfinished invocations in same scope
-    GUARANTEE superseded invocations cannot publish results
+### Queue
 
+Start accepted work in order without overlap in the same scope. Choose capacity, overflow handling and fairness where they matter. The [export desk](../examples/queued-exports.hlpc) queues the whole job per folder, including its retry delay. [Queuing individual attempts](../design/proposals/policy-composition.md#does-a-retry-go-to-the-back-of-the-queue) lets another job pass.
+
+```hlpc
 DEFINE Queue AS invocation-policy
     WHEN invocation is attempted
         accept invocation into waiting queue
@@ -77,29 +64,32 @@ DEFINE Queue AS invocation-policy
     GUARANTEE accepted invocations that start do so in acceptance order
     WHEN a waiting invocation is cancelled
         remove it from the waiting queue
+```
 
+### Parallel
+
+Allow independent work to overlap when capacity permits. Specify a concurrency limit or delivery order if callers rely on either.
+
+```hlpc
 DEFINE Parallel AS invocation-policy
     WHEN invocation is accepted AND capacity is available
         START invocation without waiting for earlier independent work to finish
     UNSPECIFIED concurrency limit and result ordering
 ```
 
-### Timing
+### Throttle(duration)
+
+Space starts at least `duration` apart. Unlike a quiet period, this limit can allow work to start during continuous input. Specify which request survives a burst if the distinction matters.
 
 ```hlpc
-DEFINE Debounce(duration) AS invocation-policy
-    WHEN invocation is attempted
-        replace waiting invocation with newest invocation
-        reset quiet period
-    WHEN quiet period reaches duration
-        START waiting invocation
-
 DEFINE Throttle(duration) AS invocation-policy
     GUARANTEE consecutive starts are at least duration apart
     UNRESOLVED whether to drop intervening attempts or retain the newest
 ```
 
-### Sharing work and results
+### Share
+
+Let callers with equivalent requests join work already in progress. Identify the key that makes requests equivalent and decide who can cancel the underlying work.
 
 ```hlpc
 DEFINE Share AS invocation-policy
@@ -107,7 +97,13 @@ DEFINE Share AS invocation-policy
         join the caller to that work instead of starting another invocation
     GUARANTEE when the shared work finishes each caller still waiting receives its outcome
     UNRESOLVED when cancellation by a caller can stop the shared work
+```
 
+### Cache(duration)
+
+Reuse a valid result for up to `duration` after storage. Specify the lookup key and what invalidates a result before expiry. [Share](#share) covers work still in progress.
+
+```hlpc
 DEFINE Cache(duration) AS invocation-policy
     WHEN a successful result is stored
         retain it for at most duration
@@ -117,7 +113,9 @@ DEFINE Cache(duration) AS invocation-policy
     UNRESOLVED how to identify equivalent requests and whether to retain failures
 ```
 
-### Waiting and repeating
+### Timeout(duration)
+
+Limit a wait to `duration` from a declared starting point. Timing out can leave the external outcome unknown. When combining with [Retry](#retry), specify whether the deadline covers each attempt or the whole operation.
 
 ```hlpc
 DEFINE Timeout(duration) AS invocation-policy
@@ -125,7 +123,13 @@ DEFINE Timeout(duration) AS invocation-policy
         end the wait and report a timeout
     NOT GUARANTEED the external operation has stopped
     UNRESOLVED how the caller handles the timeout
+```
 
+### Retry
+
+Repeat only eligible unsuccessful attempts. State the attempt limit and the delay before each retry. A lost response can conceal a completed effect. Preserve the logical identity of work that must be [idempotent](#idempotentkey).
+
+```hlpc
 DEFINE Retry AS invocation-policy
     WHEN an attempt finishes with an eligible unsuccessful outcome
         IF attempts remain AND the invocation is still live
@@ -133,29 +137,6 @@ DEFINE Retry AS invocation-policy
     FORBID starting a scheduled attempt after cancellation
     GUARANTEE attempts never exceed the declared limit
 ```
-
-These are semantic sketches, not executable implementations. The `invocation-policy` interpretation context, admission and start event vocabulary still need definition. In particular, Latest and Debounce must not be composed by simply concatenating independent rules if that changes when supersession takes effect.
-
-![Invocation policy timelines](../diagrams/policies.svg)
-
-## When does a new search supersede the old one?
-
-**Open proposal.** For `Latest` combined with `Debounce(300ms)` in the [search example](#a-search-already-in-progress), accept each search when the handler submits it. Delay only the start of its body. The previous search would lose permission to publish at submission, even if typing continues indefinitely.
-
-To test the proposal, omit the explicit search guarantee for a moment. Assume one session, no other admission rules and no application checks on publication. Search A is running. At 0 ms the handler submits B. At 100 ms A's provider returns. At 200 ms the handler submits C. No further input arrives.
-
-| Observation | Accept on submission (proposed) | Accept after 300 ms of quiet |
-|---|---|---|
-| May A publish at 100 ms? | No. B already superseded A. | Yes. A is still the latest accepted search. |
-| Does B's body run? | No. C cancels B while it waits. | No. C replaces the waiting request before acceptance. |
-| What could an observer learn about B? | B was accepted, so its cancellation falls under [`FINISHES`](../SPECIFICATION.md#63-completion-cancellation-and-cleanup). | There is no accepted B invocation to finish. |
-| When can C start? | At 500 ms or later. | At 500 ms or later. |
-
-Both readings can produce the same provider calls. Delayed acceptance suits a preview where the last accepted search may keep updating the screen while the user edits a draft. Early acceptance changes what a cancellation log would show. For ten submissions less than 300 ms apart in an initially idle session, the first nine would count as cancellations. With delayed acceptance, none of those nine would count. A cancellation alone would tell us nothing about whether the provider received a request.
-
-Restoring the [search guarantee](#a-search-already-in-progress) rules out A publishing at 100 ms. It still leaves B's lifecycle open. If the handler runs late, even acceptance on submission leaves a gap between the input change and submission. An application can invalidate old results at the input change itself, independently of when it accepts new work. The [map example](../EXAMPLES.md#can-an-old-lookup-enable-retry) illustrates how to check publication separately. Neither reading requires the provider to stop work.
-
-The [policy composition experiments](../design/proposals/policy-composition.md) try the same delay with `First` and ask whether a queued job keeps its place during a retry.
 
 ## State and effect contracts
 
@@ -210,3 +191,63 @@ DEFINE Scenario
 ```
 
 The [extension guide](../EXTENSION-GUIDE.md#5-alternative-interpretation-contexts) shows both forms in use. How tools interpret their contents remains [an open question](../design/proposals/define-bootstrapping.md).
+
+## Combining policies
+
+![Invocation policy timelines](../diagrams/policies.svg)
+
+### When does a new search supersede the old one?
+
+**Accepted default ([D20](../design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce)).** When the standard `Latest` and `Debounce(duration)` apply directly to the same invocation with no other admission constraints, accept it on submission. Supersede previous unfinished work immediately. Only the start of the new body waits for quiet.
+
+```hlpc
+WHEN query CHANGES TO value
+    START search(value)
+        WITH Latest
+        WITH Debounce(300ms)
+        PER search-session
+```
+
+If another edit replaces the waiting search, its [`FINISHES WITH cancelled`](../SPECIFICATION.md#63-completion-cancellation-and-cleanup) is observable even if the body never ran. A cancellation tells us nothing about whether a provider received a request. Previously displayed results remain a separate presentation choice.
+
+### Delayed acceptance
+
+To let an existing search keep publishing while the user types, debounce the operation that submits searches. Only a surviving edit reaches `search`. The quiet period belongs to `submit-search`.
+
+```hlpc
+WHEN query CHANGES TO value
+    START submit-search(value)
+        WITH Debounce(300ms)
+        PER search-input
+
+SYNC ACTION submit-search(value)
+    START search(value)
+        WITH Latest
+        PER search-session
+
+GUARANTEE each search is accepted when submit-search submits it
+```
+
+The explicit guarantee fixes acceptance for this example. An edit replaced before submission has no `search` invocation to finish. Observers of `submit-search` are observing different work. This arrangement needs no rule about the order of `WITH` lines.
+
+### A search already in progress
+
+In the [worked example](../examples/search-acceptance.hlpc), A is searching for “car”. The handler receives B (“cart”) at 0 ms and C (“carts”) at 200 ms. Assume prompt handling and no further edits.
+
+| Observation | Debounce the search | Debounce submission |
+|---|---|---|
+| A returns at 100 ms. May it publish? | No. B superseded A at 0 ms. | Yes. A is still the latest accepted search. |
+| What happens to B at 200 ms? | B finishes cancelled without starting its body. | Its pending submission is replaced. No search for B exists. |
+| When is C accepted as a search? | At 200 ms. | When the helper submits it, at 500 ms or later. |
+| When can C's search body start? | At 500 ms or later. | At 500 ms or later. |
+
+The provider can receive identical requests in either design. Inspect the published results and the **search** cancellation history to tell them apart.
+
+If the input changes before the handler runs, there is a gap before submission. The [map example](../EXAMPLES.md#can-an-old-lookup-enable-retry) closes it with an application guarantee that also protects the Retry button.
+
+```hlpc
+GUARANTEE previous searches become ineligible to publish
+    immediately on input change, including during debounce
+```
+
+Other combinations remain [open for review](../design/proposals/policy-composition.md), including `First` with `Debounce` and `Queue` with `Retry`.

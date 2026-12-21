@@ -2,7 +2,7 @@
 
 **Open proposal.** When two policies interact, try putting them on separate operations before assigning a meaning to the order of the `WITH` lines. Name the work that occupies a place, the scope it occupies and the observation that releases it.
 
-The [policy sketches](../../libraries/STANDARD.md#definition-sketches) give each policy a job. They leave open how one policy sees another's waiting work. The following comparisons test whether the existing vocabulary can express the intended difference.
+The [policy sketches](../../libraries/STANDARD.md#invocation-policies) give each policy a job. The [accepted rule for Latest with Debounce](../DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) is specific to that pairing. The combinations below remain open. The following comparisons test whether the existing vocabulary can express the intended difference.
 
 ## Does a retry go to the back of the queue?
 
@@ -62,7 +62,7 @@ Use the [search timeline](../../libraries/STANDARD.md#when-does-a-new-search-sup
 
 Now put a previous search in progress until 600 ms. Under the second arrangement, if “cat” reaches `First` at 500 ms it is ignored. Finishing the previous search at 600 ms does not replay the ignored attempt. A field that must eventually search the final text needs a different contract.
 
-This explains why the proposed acceptance time for `Latest` needs its own review before anyone generalizes it to `First`. The two policies make different choices about unfinished work.
+D20 does not settle this case. `First` can ignore work that `Latest` would accept, so moving the delay changes which edits can even reach the timer.
 
 ## What should the author have to specify?
 

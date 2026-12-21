@@ -97,7 +97,7 @@ WHEN export-requested(folder, job, snapshot)
 
 Choose the operation boundary deliberately. In [queued exports](examples/queued-exports.hlpc), the queue surrounds the entire export, including the wait for a retry. Moving it to the rendering attempt would let another job pass during the wait.
 
-When writing a policy, describe what happens on an attempt, on acceptance and when work starts. State what observers may still see after cancellation. Compare the [policy definitions](libraries/STANDARD.md#definition-sketches) and the [search example](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) before relying on a particular ordering of policies.
+When writing a policy, describe what happens on an attempt, on acceptance and when work starts. State what observers may still see after cancellation. Compare the [policy definitions](libraries/STANDARD.md#invocation-policies) and the [search example](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) before relying on a particular ordering of policies.
 
 ## 5. Alternative interpretation contexts
 

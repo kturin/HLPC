@@ -46,7 +46,9 @@ HLPC is a draft, and its parts are not equally stable. The accepted foundation i
 
 The [decision log](design/DESIGN-STATUS.md#decision-log) also records that projects can substitute ordinary extensions for built-in libraries (D15) and that `VIBE` can guide interpretation anywhere (D16). A `VIBE` passage includes deeper lines even when prose begins on the marker line (D17).
 
-At the time of writing, the following were still provisional: the policy notation (`WITH Latest`, `WITH Debounce(...)`) and how policies compose, the identity model behind `PER`, the meaning of `DEFINE`, leading versus trailing `WHEN`, outcome forms such as `ON FAILURE`, the words `WITHIN` and `OVER`, and the lexical rules. Check the design status at your selected revision rather than relying on this list.
+[D20](design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) settles the standard `Latest` and `Debounce` combination on a single call without other admission constraints. A new search supersedes the previous one at submission. [Debounce submission separately](libraries/STANDARD.md#delayed-acceptance) to keep previous results eligible until the next search is submitted.
+
+At the time of writing, the following were still provisional: the policy notation and general composition rules, the identity model behind `PER`, the meaning of `DEFINE`, leading versus trailing `WHEN`, outcome forms such as `ON FAILURE`, the words `WITHIN` and `OVER`, and the lexical rules. Check the design status at your selected revision rather than relying on this list.
 
 Write host artifacts so that they survive a change in a provisional area. When a policy carries the behaviour that matters, also state that behaviour as a `GUARANTEE`, as the [README example](README.md#a-taste-of-hlpc) does for supersession during debounce. A reader can then rely on the guarantee even if the policy notation changes.
 

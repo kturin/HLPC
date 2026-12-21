@@ -59,7 +59,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `START` | Requests work without waiting for its outcome. A condition or policy can delay or prevent its start. |
 | `AWAIT` | Holds the current continuation until a dependency is satisfied. |
 | `CANCEL` | Invalidates logical work within a stated scope. Does not undo external effects. |
-| `FINISHES` | Observes the terminal outcome of work: success, failure or cancellation. |
+| `FINISHES` | Observes success, failure or cancellation of accepted work, including cancellation before the body starts. |
 | `FINALLY` | Defines cleanup that runs on termination. |
 | `ATOMIC` | Makes a transition indivisible to observers within a stated boundary. Not rollback. |
 
@@ -129,12 +129,12 @@ These are not kernel constructs. Their notation, such as `WITH Latest`, is a wor
 
 | Name | Meaning |
 |---|---|
-| `Latest` | New accepted work supersedes unfinished earlier work, which cannot publish. |
+| `Latest` | Accepted work supersedes earlier unfinished work in the same scope. [With Debounce](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) and no other admission rule, acceptance occurs at submission. |
 | `First` | Ignores overlapping attempts while one accepted invocation is unfinished. |
 | `Queue` | Runs accepted work in acceptance order, without overlap. |
 | `Parallel` | Lets independent invocations overlap. |
 | `Share` | Reuses equivalent work that is already in progress. |
-| `Debounce(duration)` | Delays starting until input has been quiet for the duration. |
+| `Debounce(duration)` | Delays the body until input has been quiet for the duration. With `Latest` and no other admission rule, acceptance happens before the wait. |
 | `Throttle(duration)` | Limits how often work starts. |
 | `Timeout(duration)` | Bounds waiting or execution at a stated boundary. |
 | `Retry` | Repeats specified unsuccessful outcomes under a bounded policy. |

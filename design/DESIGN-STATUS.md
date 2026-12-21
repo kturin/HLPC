@@ -45,7 +45,7 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 |---|---|---|
 | High | Explicit boundaries of informal text, identifiers, contextual connectors, and multiline expressions | Test the [proposed prose boundaries](proposals/informal-text.md) on a mixed-formality document and compare human and agent interpretations. |
 | High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Reverse geocoding with rapid changes, same-value updates and cancellation. |
-| High | Policy identity and composition: `PER` scope, acceptance vs initiation, timeout/retry, overlapping invocations | [Compare acceptance times for Latest + Debounce](../libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one), [check stale publication](../EXAMPLES.md#can-an-old-lookup-enable-retry) and [vary the scope of Queue and Retry](proposals/policy-composition.md). |
+| High | Policy composition beyond D20, shared scope, timeout and retry | [Compare First with Debounce and Queue with Retry](proposals/policy-composition.md). Check which work occupies a place while it waits. |
 | High | Extension bootstrapping: `DEFINE` categories, contexts, binding, resolution, versioning | Test the [bootstrapping proposal](proposals/define-bootstrapping.md) by defining Button, Transaction, Monitor, Scenario and one policy without special syntax. |
 | High | Effect boundaries and outcome model: hidden reads, local mutation, failure, cancellation, incidental external effects | Contrast pure analysis and snapshot reads. Test [cleanup before completion](proposals/cancellation.md) and [an interrupted checkout](proposals/unresolved-submissions.md). |
 | Medium | `FLOW` as process instance with lifetime and state versus ordinary modules and operations | Model a multi-step checkout process both ways; retain only if distinction matters. |
@@ -135,6 +135,17 @@ Decisions D01 to D14 above predate this log.
 - **Status:** accepted
 - **Decision:** Use `PREFER a circular on-screen selection indicator` for [RadioButton](../libraries/UI.md#radiobutton) and `PREFER a square on-screen selection indicator` for [Checkbox](../libraries/UI.md#checkbox).
 - **Reasoning:** A preference communicates the intended appearance while leaving the final rendering to the implementer.
+- **Decided by:** The author.
+
+### D20 — Early acceptance for Latest with Debounce
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** May an earlier search still publish while a newly submitted search waits for quiet?
+- **Options considered:** Accept at submission, accept after the quiet period, or leave acceptance to each application.
+- **Decision:** When the standard `Latest` and `Debounce(duration)` apply directly to the same invocation without additional admission constraints, accept it on submission. Supersede earlier unfinished invocations in the same scope immediately and delay only the new body's start. An accepted invocation cancelled while waiting has an observable `FINISHES WITH cancelled` outcome. Physical termination is not guaranteed.
+- **Reasoning:** A new submission makes previous work obsolete even while input continues. Authors who want the previous work to remain eligible can [debounce submission separately](../libraries/STANDARD.md#delayed-acceptance).
+- **Affects:** [Standard Library](../libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one), [invocation policies](../SPECIFICATION.md#64-invocation-policies), glossary and [search example](../examples/search-acceptance.hlpc). This settles neither the general order of policy composition nor acceptance for other combinations.
 - **Decided by:** The author.
 
 ## Change discipline

@@ -10,7 +10,7 @@ HLPC ships reusable vocabulary as ordinary [extensions](../EXTENSION-GUIDE.md). 
 | [UI](UI.md) | Activation, input, display, alerts, toggling and selection |
 | [SQL](SQL.md) | Reading and changing rows, committing a transaction and recovering its outcome |
 
-Each candidate has an HLPC `DEFINE` sketch. The sketches propose behaviour for review. `UNRESOLVED` marks a decision still to make, while `UNSPECIFIED` leaves the choice to whoever implements the definition.
+Each candidate has an HLPC `DEFINE` sketch. The sketches describe draft behaviour. [D20](../design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) settles the default for standard `Latest` combined directly with `Debounce` without other admission constraints. `UNRESOLVED` marks a decision still to make, while `UNSPECIFIED` leaves the choice to whoever implements the definition.
 
 ## Substituting a library
 

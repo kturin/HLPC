@@ -10,7 +10,7 @@ Start with the [manifesto](MANIFESTO.md) and [design status](design/DESIGN-STATU
 
 A short example where two readers predict different outcomes is enough to start a discussion. Describe the intended outcome and the choices left to the implementer. Mark assumptions and unresolved questions. Keep the example small enough to review.
 
-For instance, suppose lookup A is running when the user selects B. A finishes during the 300 ms delay before B starts. Can A still update the display? The [map example](examples/reverse-geocoding.hlpc) explicitly forbids this. Whether the policies alone imply that answer remains an [open question](design/DESIGN-STATUS.md#open-design-agenda).
+For instance, suppose lookup A is running when the user selects B. A finishes during the 300 ms delay before B starts. Can A still update the display? The [map example](examples/reverse-geocoding.hlpc) explicitly forbids this. The [standard combination](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) prevents publication once B is submitted. Try delaying the input handler. What protects the interval before submission?
 
 ## Evaluate a proposed change
 

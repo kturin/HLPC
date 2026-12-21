@@ -8,6 +8,7 @@ Each file expresses a separate intent. The examples range from sketches to detai
 |---|---|---|
 | [Login](examples/login.hlpc) | Original motivation: events, derived validation, guarded async actions | Not a complete authentication/security design |
 | [Reverse geocoding](examples/reverse-geocoding.hlpc) | Reactive input, latest-only results, debounce and invalidation | Explicit shared scope; provider details delegated |
+| [Search acceptance](examples/search-acceptance.hlpc) | Compare debouncing the search with debouncing its submission. Check what appears and which search finishes cancelled. | Prompt handlers, captured text and successful provider responses. Timer ties remain open. |
 | [Queued exports](examples/queued-exports.hlpc) | [Does an export keep its place during a retry?](design/proposals/policy-composition.md) Cancellation while queued, waiting or rendering | One session, two attempts at most. Rendering can continue privately after cancellation. |
 | [Draft recovery](USAGE.md#from-vibe-to-a-proposal) (in the usage guide) | Refine a standalone `VIBE` into a proposed guarantee and open questions | The author still decides what to adopt |
 | [Undo archive](examples/undo-archive.hlpc) | Work in progress with standalone and inline `VIBE`. A stale timer or tap must leave the latest offer alone. | One local inbox. Timer argument capture is explicit here and [open in general](SPECIFICATION.md#61-starting-versus-awaiting). The five-second delay is provisional. |
@@ -50,7 +51,7 @@ Checking the address alone misses the second case. The derived address filters o
 
 Now let a current lookup fail and enable retry. Suppose two click handlers pass the enabled check before either retry sets `pending`. The first starts a provider call. The second then submits a retry that supersedes the first. Both carry the same revision, so the revision check alone would let a late success from the first overwrite the second's state. The supersession guarantee forbids that write. An implementation that serializes the handlers through the first `pending` update avoids this race.
 
-The map explicitly requires immediate invalidation. The [policy comparison](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) asks what readers could infer without that promise or the application checks.
+The [standard combination](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) invalidates older searches at submission. The map goes further by requiring invalidation at input change, even if the handler runs late.
 
 ## Consistency checklist
 

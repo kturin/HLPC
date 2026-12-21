@@ -280,7 +280,7 @@ EVERY 30s WHILE connected
     START synchronize()
 ```
 
-Working distinction: a leading `WHEN` establishes a handler active for its declared lifetime; a trailing `WHEN` on `START` registers a one-shot deferred invocation. A handler can run again; a registered invocation runs at most once. Argument capture, clock origin, simultaneous triggers and precise periodic scheduling remain open. No implicit overlap policy is assumed by this draft. `START` alone leaves acceptance time open. The [search comparison](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one) shows how two admission rules can produce identical starts but different observable cancellations.
+Working distinction: a leading `WHEN` establishes a handler active for its declared lifetime; a trailing `WHEN` on `START` registers a one-shot deferred invocation. A handler can run again; a registered invocation runs at most once. Argument capture, clock origin, simultaneous triggers and precise periodic scheduling remain open. No implicit overlap policy is assumed by this draft. `START` alone leaves acceptance time open. A [Standard Library combination](#64-invocation-policies) can specify when acceptance occurs.
 
 ### 6.2 Temporal dependencies
 
@@ -300,7 +300,7 @@ Working distinction: a leading `WHEN` establishes a handler active for its decla
 
 ![Invocation lifecycle](diagrams/lifecycle.svg)
 
-`FINISHES` covers success, failure and cancellation of an accepted logical invocation. Illustrative forms:
+`FINISHES` covers success, failure and cancellation of an accepted logical invocation. An accepted invocation can finish cancelled before its body starts. Illustrative forms:
 
 ```hlpc
 START upload(file) AS upload-attempt
@@ -331,7 +331,9 @@ WHEN search-input CHANGES
         PER search-session
 ```
 
-Scope is crucial: a policy applied to one component need not govern another process or server. Name the shared scope when multiple trigger sites must cooperate. For the examples, `PER` on a policy names its grouping key; the complete composition and identity model remains experimental. See the [Standard Library](libraries/STANDARD.md).
+Under [D20](design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce), the standard `Latest` and `Debounce` on this call accept the search at submission when there are no other admission constraints. Previous unfinished searches in the same scope immediately lose permission to publish. The body waits for quiet. To keep earlier work eligible during the wait, [debounce the submission operation instead](libraries/STANDARD.md#delayed-acceptance).
+
+`PER` names the grouping key. Name the shared scope when multiple trigger sites must cooperate. General composition order and identity rules remain experimental.
 
 ## 7. Atomicity and state transitions
 

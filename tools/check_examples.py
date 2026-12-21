@@ -162,22 +162,17 @@ def parse_vocabulary(findings: list[Finding]) -> dict:
         vocab["pending"] = {t for t in backtick_tokens(pending_section)
                             if re.fullmatch(r"[A-Z][A-Z ]*", t)}
 
-        # Policies whose Standard Library row mentions "scope" need
-        # an explicit PER scope when attached to a START or AWAIT statement.
-        # The rule follows the document: if a policy row later names scope,
-        # the advisory follows automatically.
+        # Inspect the HLPC definitions independently of the surrounding layout.
         try:
             library = (ROOT / STANDARD_LIBRARY).read_text(encoding="utf-8")
-            pol_section = re.search(
-                r"^## Choosing a policy$.*?(?=^## |\Z)", library, re.M | re.S)
-            if not pol_section:
-                raise ValueError("policy table section not found")
-            scope_policies = set()
-            for line in pol_section.group(0).splitlines():
-                m = re.match(r"^\|\s*`([A-Za-z]+)", line)
-                if m and "scope" in line.lower():
-                    scope_policies.add(m.group(1))
-            vocab["scope-policies"] = scope_policies
+            policies = re.findall(
+                r"^DEFINE (\w+)(?:\([^\n]*\))? AS invocation-policy\n((?:[ \t]+[^\n]*\n)+)",
+                library, re.M)
+            if not policies:
+                raise ValueError("no invocation policy definitions found")
+            vocab["scope-policies"] = {
+                name for name, body in policies if re.search(r"\bscope\b", body)
+            }
         except (OSError, ValueError) as exc:
             findings.append(Finding(STANDARD_LIBRARY, 0, "ERROR",
                                     f"scope-policy parsing failed: {exc}"))

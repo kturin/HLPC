@@ -1,0 +1,56 @@
+# HLPC v0.2.2
+# Run the same edits with mode set to immediate or delayed.
+MODULE search-box(mode)
+LIFETIME search-session
+REQUIRE mode is fixed for this session
+REQUIRE mode is immediate OR delayed
+EXTERNAL catalogue
+Input search-input
+STATE displayed = none
+
+ASSUME edits are handled in order as they occur
+ASSUME each request captures the text of its edit
+ASSUME the provider returns matching documents successfully
+
+# Default. Editing submits a search even if its body never starts.
+WHEN search-input.value CHANGES TO text IF mode is immediate
+    START search(text)
+        WITH Latest
+        WITH Debounce(300ms)
+        PER search-session
+
+# Alternative. Editing schedules a submission. The old search may still publish.
+WHEN search-input.value CHANGES TO text IF mode is delayed
+    START submit-search(text)
+        WITH Debounce(300ms)
+        PER search-input
+
+SYNC ACTION submit-search(text)
+    START search(text)
+        WITH Latest
+        PER search-session
+
+GUARANTEE in delayed mode a search is accepted when submit-search submits it
+
+# Both modes use the same search and label results with their original query.
+ASYNC ACTION search(text)
+    LET matches = AWAIT catalogue.find(text)
+    SET displayed = (query = text, documents = matches)
+
+GUARANTEE only the latest accepted search may update displayed
+NOT GUARANTEED supersession stops the provider
+UNSPECIFIED ordering of an edit exactly at the quiet period boundary
+
+Scenario typing-during-a-search
+    given: input is "car", its search is running and displayed is none
+    steps:
+        at 0ms change the input to "cart"
+        at 100ms the provider returns results for "car"
+        at 200ms change the input to "carts" and stop typing
+    expect:
+        in immediate mode displayed stays empty at 100ms
+            and the "cart" search FINISHES WITH cancelled at 200ms
+        in delayed mode the "car" result may appear at 100ms
+            and no "cart" search exists to finish
+        in either mode the provider never receives "cart"
+            and cannot receive "carts" before 500ms

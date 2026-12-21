@@ -21,7 +21,7 @@ The diagrams illustrate HLPC concepts. The surrounding text explains which behav
 | [effects.dot](effects.dot) | [Effects and time](../SPECIFICATION.md#4-operations-effects-and-time) |
 | [reactivity.dot](reactivity.dot) | [Relationships and events](../SPECIFICATION.md#5-control-relationships-and-events) |
 | [lifecycle.dot](lifecycle.dot) | [Completion, cancellation and cleanup](../SPECIFICATION.md#63-completion-cancellation-and-cleanup) |
-| [policies.dot](policies.dot) | [Invocation policies](../SPECIFICATION.md#64-invocation-policies) and [Standard Library sketches](../libraries/STANDARD.md#definition-sketches) |
+| [policies.dot](policies.dot) | [Invocation policies](../SPECIFICATION.md#64-invocation-policies) and [Standard Library sketches](../libraries/STANDARD.md#invocation-policies) |
 | [ownership.dot](ownership.dot) | [Semantic ownership](../SPECIFICATION.md#9-semantic-ownership) and [extension guide](../EXTENSION-GUIDE.md#1-language-ownership) |
 | [precision.dot](precision.dot) | [Contracts and incomplete knowledge](../SPECIFICATION.md#8-contracts-intent-and-incomplete-knowledge) |
 | [workflow.dot](workflow.dot) | [Implementation and independent review](../AGENT-INTEGRATION.md#coordinate-implementation-and-independent-review) |
