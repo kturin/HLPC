@@ -1,0 +1,42 @@
+# HLPC v0.2.2
+# House rules for a blind tea tasting. The host can see the cups, not the key.
+VIBE
+    I want everyone to commit to an honest guess before we see the labels.
+    No last-minute improvements when someone recognises the expensive tea.
+
+MODULE tea-tasting
+LIFETIME one flight of coded cups
+ASSUME a steward keeps the code key hidden from judges until the reveal
+ASSUME each judge has a single signed scorecard covering the flight
+ASSUME the host calls time once and the witness confirms the seal once after sealing
+ASSUME a witness can distinguish cards wholly inside the box when time is called
+
+WHEN the tasting begins
+    give each judge a coded cup from each tea and a blank scorecard
+
+WHILE the box is open for submissions
+    judges taste privately and mark their own cards
+    the host deposits each offered card in the box
+
+WHEN the host calls time
+    stop accepting cards
+    set aside any card still in a hand or partway through the slot
+    seal the box in front of the witness
+
+WHEN the witness confirms the seal
+    uncover the code key
+    open the box with the witness present
+    tally each enclosed card once against the key
+
+REQUIRE preserve the set of fully deposited cards and their marks from call to opening
+GUARANTEE every card wholly inside the box when time was called contributes once
+FORBID counting any other card, even one marked before the call
+FORBID changing a submitted score after the reveal
+UNRESOLVED whether a flight with missing cards can award a prize
+UNSPECIFIED tasting order and cup design
+
+Scenario pencil-down
+    given: a judge finishes marking a card before the call
+    steps: the host calls time while the judge still holds the card
+        the judge offers the card before the labels are revealed
+    expect: the host sets it aside even though the score was written in time

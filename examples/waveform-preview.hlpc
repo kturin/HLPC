@@ -1,0 +1,56 @@
+# HLPC v0.2.2
+# An audio editor can show the same clip in a timeline and a detail view.
+MODULE waveform-previews
+LIFETIME editor-session
+EXTERNAL renderer
+STATE binding = empty map from panel to ticket
+STATE display = empty map from panel to preview
+EVENT opened(panel, ticket, key)
+EVENT closed(panel, ticket)
+
+ASSUME each opening has a fresh ticket, even when reusing the same panel and clip
+ASSUME a key fixes immutable audio revision, channel and resolution
+ASSUME panel events are processed serially in order and each call captures its arguments
+ASSUME ready loads resume eventually and binding checks and writes are serialized together
+ASSUME renderer returns either a waveform or an error value
+
+WHEN opened(panel, ticket, key)
+    ATOMIC
+        SET binding[panel] = ticket
+        SET display[panel] = loading
+    START load(panel, ticket, key)
+
+WHEN closed(panel, ticket)
+    ATOMIC
+        STOP IF binding[panel] != ticket
+        SET binding[panel] = none
+        SET display[panel] = none
+
+ASYNC ACTION load(panel, ticket, key)
+    LET result = AWAIT renderer.render(key)
+        WITH Share
+        PER editor-session
+    ATOMIC
+        STOP IF binding[panel] != ticket
+        SET display[panel] = result
+
+# The session owns the render. Closing a panel withdraws its display rights.
+GUARANTEE equal keys join the same render while it is available to join
+REQUIRE if the session opts to cancel unused work
+    serialize the following decision with joins and departures
+        if the render has no viewers, finish its logical invocation as cancelled
+    request a physical stop only for the specific invocation just cancelled
+# Retirement means logical cancellation, even if the renderer is still running.
+GUARANTEE a request arriving after retirement starts or joins fresh work
+GUARANTEE closing a panel never cancels a render another panel still needs
+GUARANTEE each load publishes its result if its ticket stays bound and the session stays open
+FORBID an old ticket publishing either success or failure into a reused panel
+UNSPECIFIED whether a render with no remaining viewers runs to completion
+
+Scenario reused-slot
+    given: panels A and B have joined the same render
+    steps: close A, reopen its slot on a different revision, then finish the old render successfully
+    expect: B gets the old revision's waveform and A's new display is untouched
+
+# Try the same revision again. The new ticket may receive a shared result
+# through its own load. The old load still has no right to publish.

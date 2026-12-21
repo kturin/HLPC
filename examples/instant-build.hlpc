@@ -1,0 +1,62 @@
+# HLPC v0.2.2
+# An editor starts a build. A results tab can open after a cache hit.
+MODULE build-history
+LIFETIME editor-session
+EXTERNAL builder
+STATE outcomes = empty map
+EVENT build-requested(id, source)
+EVENT stop-waiting(id)
+EVENT build-finished(id)
+
+ASSUME each request has a fresh id and an immutable source snapshot
+ASSUME each request starts once with its original arguments and the builder returns an artifact or a failure value
+ASSUME settlement calls for the same id run serially
+ASSUME outcomes are immutable snapshots including the artifacts they reference
+ASSUME stop requests name an already requested build
+ASSUME the session stays open and ready continuations eventually run
+
+WHEN build-requested(id, source)
+    START build(id, source)
+
+ASYNC ACTION build(id, source)
+    LET outcome = AWAIT builder.run(source)
+    settle(id, outcome)
+
+# A session can abandon a build locally even if the builder keeps working.
+WHEN stop-waiting(id)
+    settle(id, abandoned)
+
+SYNC ACTION settle(id, outcome)
+    STOP IF outcomes contains id
+    SET outcomes[id] = outcome
+    EMIT build-finished(id)
+
+# A results tab calls this operation with the id of a requested build.
+ASYNC READ result-for(id)
+    AWAIT UNTIL outcomes contains id
+    RETURN outcomes[id]
+
+GUARANTEE a stored outcome stays unchanged and available throughout this session
+GUARANTEE a wait spanning insertion of its entry cannot miss that insertion
+GUARANTEE only the first settlement of an id emits build-finished for that id
+UNSPECIFIED notification delivery to tabs that were closed
+
+Scenario late-wait-on-invocation
+    given: the editor holds a valid reference to an accepted build invocation
+    steps: the build succeeds while the editor awaits window preparation
+        the editor then awaits that invocation's completion
+    expect: the wait is already satisfied and the editor can observe success
+        a completion handler first activated after success receives no replay
+
+Scenario already-finished
+    given: build A failed and emitted its notification before the tab opened
+    steps: the tab asks for A, then build B succeeds
+    expect: the tab can obtain A's failure without waiting for B or seeing B's artifact
+
+Scenario late-artifact
+    given: the session has recorded abandoned for A
+    steps: the builder returns an artifact for A, then a results tab opens for A
+    expect: the tab reads abandoned and no second notification was emitted
+
+# Substitute AWAIT build-finished for the condition. A's notification is past.
+# Even filtering later notifications by id cannot recover the missing occurrence.

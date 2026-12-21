@@ -1,0 +1,52 @@
+# HLPC v0.2.2
+# A drawing tablet can produce points faster than a sketch pad can draw.
+MODULE sketch-pad
+LIFETIME drawing-session
+STREAM samples
+STATE active = none
+STATE path = []
+STATE drawing = []
+
+# Input adapter contract
+ASSUME each attempted stroke has a fresh id, even after rejection or interruption
+ASSUME a single pen and at most one accepted stroke in progress
+ASSUME each accepted stroke supplies down, optional moves, then up or abort
+ASSUME the consumer keeps draining and handles delivered samples serially
+REQUIRE before accepting down secure the free pen slot and reserve room for down and its terminal sample
+REQUIRE visibly reject the whole stroke at down if that reservation is impossible
+GUARANTEE no samples from a rejected stroke reach the consumer
+GUARANTEE each accepted down and terminal sample reaches the consumer once in order
+GUARANTEE up carries the final point even when no moves survive
+GUARANTEE the next accepted down is delivered after the previous terminal sample
+GUARANTEE retained moves from a stroke arrive after its down and in source order among themselves
+UNSPECIFIED which interior moves are retained and whether they arrive before up
+
+WHEN samples emits down(id, point)
+    SET active = id
+    SET path = [point]
+
+WHEN samples emits move(id, point) IF active = id
+    append point to path
+
+WHEN samples emits up(id, point) IF active = id
+    ATOMIC
+        append a frozen copy of path ending at point to drawing
+        SET path = []
+        SET active = none
+
+WHEN samples emits abort(id) IF active = id
+    ATOMIC
+        SET path = []
+        SET active = none
+
+GUARANTEE a late move from a finished stroke cannot extend the next stroke
+GUARANTEE an aborted stroke leaves no mark in drawing
+NOT GUARANTEED the drawn curve passes through every sampled point
+
+Scenario slow-brush
+    given: the consumer falls behind after down for stroke A
+    steps: deliver up for A before any move reaches the brush, then down for B
+        deliver a delayed move tagged A while B is active
+    expect: A connects its original endpoints and B still has only its initial point
+
+# Try filling the buffer with taps alone. Dropping every move frees no space.

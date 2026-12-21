@@ -168,6 +168,28 @@ A common risk when implementing from HLPC is reading more into a construct than 
 | Lowercase prose | Legitimate intent, as precise as its words. | A syntax error, or an algorithm to follow literally. |
 | Silence | Nothing was stated. | A delegation by default, or an error by default. |
 
+## Waiting and notification
+
+Use `AWAIT` when the next step depends on work finishing. In a fork-join design, start independent work and wait where the paths meet. Here the editor can prepare its results window while a build runs.
+
+```hlpc
+START build(project) AS attempt
+AWAIT prepare-results-window()
+AWAIT attempt FINISHES
+show-build-status(attempt)
+```
+
+Assume the build is accepted and window preparation succeeds. Even if the build finishes from cache before the window opens, the wait is satisfied. The status can show failure or cancellation too. To display the artifact itself, specify how long it remains available.
+
+Use an event when independent observers should react. The build service can `EMIT build-finished(id)` when it records the outcome. A notification component could have this handler active from the start of the session.
+
+```hlpc
+WHEN build-finished(id)
+    notify-user(id)
+```
+
+A tab opened later can consult [build history](examples/instant-build.hlpc). Waiting for the next event could pick up a different build. Authors can combine both approaches, for example by waiting in the editor and notifying other components independently.
+
 ## Reviewing intent
 
 Trace one trigger through to a result someone can observe. Derive a scenario from the guarantee, then try changing one assumption at a time.

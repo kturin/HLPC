@@ -59,7 +59,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `START` | Requests work without waiting for its outcome. A condition or policy can delay or prevent its start. |
 | `AWAIT` | Holds the current continuation until a dependency is satisfied. |
 | `CANCEL` | Invalidates logical work within a stated scope. Does not undo external effects. |
-| `FINISHES` | Observes success, failure or cancellation of accepted work, including cancellation before the body starts. |
+| `FINISHES` | Marks success, failure or cancellation of accepted work, even cancellation before the body starts. [A late wait is satisfied immediately](SPECIFICATION.md#62-temporal-dependencies). A newly active handler gets no replay. |
 | `FINALLY` | Defines cleanup that runs on termination. |
 | `ATOMIC` | Makes a transition indivisible to observers within a stated boundary. Not rollback. |
 

@@ -44,13 +44,13 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 | Priority | Question | Suggested experiment |
 |---|---|---|
 | High | Explicit boundaries of informal text, identifiers, contextual connectors, and multiline expressions | Test the [proposed prose boundaries](proposals/informal-text.md) on a mixed-formality document and compare human and agent interpretations. |
-| High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Reverse geocoding with rapid changes, same-value updates and cancellation. |
+| High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Try reverse geocoding with rapid changes. Check whether [a score correction](proposals/observation-boundaries.md#live-scoreboard) can trigger a derived announcement. |
 | High | Policy composition beyond D20, shared scope, timeout and retry | [Compare First with Debounce and Queue with Retry](proposals/policy-composition.md). Check which work occupies a place while it waits. |
 | High | Extension bootstrapping: `DEFINE` categories, contexts, binding, resolution, versioning | Test the [bootstrapping proposal](proposals/define-bootstrapping.md) by defining Button, Transaction, Monitor, Scenario and one policy without special syntax. |
 | High | Effect boundaries and outcome model: hidden reads, local mutation, failure, cancellation, incidental external effects | Contrast pure analysis and snapshot reads. Test [cleanup before completion](proposals/cancellation.md) and [an interrupted checkout](proposals/unresolved-submissions.md). |
 | Medium | `FLOW` as process instance with lifetime and state versus ordinary modules and operations | Model a multi-step checkout process both ways; retain only if distinction matters. |
 | Medium | Contract semantics: ownership of requirements, observation scope, postconditions, safety/liveness, exceptions | Model an atomic state transition and concurrent withdrawals. |
-| Medium | Scope and data model: aliasing, mutable locals, deep immutability, derived dependency cycles | Construct a small editor model with shared state and snapshots. |
+| Medium | Scope and data model: aliasing, mutable locals, deep immutability, derived dependency cycles | Try [undoing a change to linked swatches](proposals/observation-boundaries.md#palette-history), then recolour one. |
 | Medium | Tooling: lexical vs semantic classification, tolerant parsing, incremental equivalence | Build a highlighter prototype that does not reject prose. |
 | Later | Intent-to-implementation traceability and reconciliation | Compare two independent implementations against the same fragment and scenarios. |
 
@@ -146,6 +146,17 @@ Decisions D01 to D14 above predate this log.
 - **Decision:** When the standard `Latest` and `Debounce(duration)` apply directly to the same invocation without additional admission constraints, accept it on submission. Supersede earlier unfinished invocations in the same scope immediately and delay only the new body's start. An accepted invocation cancelled while waiting has an observable `FINISHES WITH cancelled` outcome. Physical termination is not guaranteed.
 - **Reasoning:** A new submission makes previous work obsolete even while input continues. Authors who want the previous work to remain eligible can [debounce submission separately](../libraries/STANDARD.md#delayed-acceptance).
 - **Affects:** [Standard Library](../libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one), [invocation policies](../SPECIFICATION.md#64-invocation-policies), glossary and [search example](../examples/search-acceptance.hlpc). This settles neither the general order of policy composition nor acceptance for other combinations.
+- **Decided by:** The author.
+
+### D21 — Waiting for identified work
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** What can a caller observe if an accepted invocation finishes before the caller starts waiting?
+- **Options considered:** Await a future occurrence, recognize prior completion, or require explicit completion tracking. Retain the completion fact alone, its classification or the complete result. Replay completion to late handlers or restrict reactions to their active lifetime.
+- **Decision:** `AWAIT attempt FINISHES` is immediately satisfied if the identified invocation has finished and cannot miss completion during registration. Completion and its classification as success, failure or cancellation remain observable while the invocation is valid and identifiable. Retaining payloads requires a separate contract. `WHEN attempt FINISHES` observes completion during the handler's active lifetime without replay.
+- **Reasoning:** A fast operation can finish before the next instruction. Authors may start independent work and join it later or use event-driven coordination. An already completed dependency permits progress without repeating earlier notifications.
+- **Affects:** [Temporal dependencies](../SPECIFICATION.md#62-temporal-dependencies), [usage](../USAGE.md#waiting-and-notification), glossary and [instant build](../examples/instant-build.hlpc). Reference lifetime and general handler activation rules remain open.
 - **Decided by:** The author.
 
 ## Change discipline

@@ -1,0 +1,43 @@
+# HLPC v0.2.2
+# A quiz host can correct the team credited for an answer.
+MODULE quiz
+LIFETIME round
+STATE red = 4
+STATE blue = 3
+DERIVE total = red + blue
+EVENT correction-requested
+EVENT bonus-requested
+EVENT total-announced(points)
+
+ASSUME commands are handled serially, once each in submission order
+ASSUME the display and announcement handler observe the same scoreboard boundary
+ASSUME scores are integers compared by numeric value
+
+WHEN correction-requested
+    ATOMIC WITHIN scoreboard
+        STOP IF red = 0
+        SET red = red - 1
+        SET blue = blue + 1
+
+WHEN bonus-requested
+    ATOMIC WITHIN scoreboard
+        SET blue = blue + 1
+
+WHEN total CHANGES TO points
+    EMIT total-announced(points)
+
+# Local requirements for this observer. Compare completed transitions.
+GUARANTEE every displayed frame reads both scores from the same committed state
+GUARANTEE no announcement on initial subscription
+GUARANTEE each change of the committed total emits its new value once, in order
+FORBID announcing a total that exists only partway through a correction
+UNSPECIFIED when intermediate calculations take place and which committed frames are skipped
+
+Scenario silent-correction
+    given: the initial scores and an active announcement handler
+    steps: transfer a point to blue, then award a bonus
+    expect: the committed scores go from (4,3) to (3,4) to (3,5)
+        and the only announcement is 8
+
+# Replace the correction with separate committed updates. A listener can then
+# legitimately hear 6 followed by 7 even though the final scores are identical.

@@ -1,0 +1,46 @@
+# HLPC v0.2.2
+# A drawing tool lets swatches share an ink. Undo must restore the link too.
+MODULE ink-palette
+LIFETIME drawing-session
+STATE links = {sky: mist, lake: mist, paper: chalk}
+STATE colours = {mist: white, chalk: white}
+STATE saved = none
+ASSUME edits and undo run serially and use existing swatches
+ASSUME ink identifiers and colour values are immutable
+
+SYNC READ colour-of(swatch)
+    RETURN colours[links[swatch]]
+
+SYNC READ capture-palette
+    RETURN the current mappings of swatches to inks and inks to colours
+    GUARANTEE later edits cannot change the captured mappings
+
+SYNC ACTION unlink(swatch)
+    SET saved = capture-palette()
+    LET ink = a fresh ink identifier
+    SET colours[ink] = colour-of(swatch)
+    SET links[swatch] = ink
+
+SYNC ACTION recolour(swatch, colour)
+    SET saved = capture-palette()
+    SET colours[links[swatch]] = colour
+
+SYNC ACTION undo
+    STOP IF saved is absent
+    ATOMIC
+        restore links and colours from saved
+        SET saved = none
+
+GUARANTEE with a saved edit, undo restores the preceding colours and sharing relationships
+GUARANTEE undo with no saved edit leaves the palette unchanged
+UNSPECIFIED copying, persistent collections or a history of inverse edits
+
+Scenario same-picture-different-future
+    given: sky and lake share white ink, paper uses independent white ink
+    steps: unlink lake, undo, then recolour sky blue
+    expect: sky and lake are blue, paper is still white
+
+Scenario nested-mutation
+    given: the initial palette
+    steps: recolour sky blue, then undo
+    expect: all swatches are white again

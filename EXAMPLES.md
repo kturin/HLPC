@@ -10,6 +10,11 @@ Each file expresses a separate intent. The examples range from sketches to detai
 | [Reverse geocoding](examples/reverse-geocoding.hlpc) | Reactive input, latest-only results, debounce and invalidation | Explicit shared scope; provider details delegated |
 | [Search acceptance](examples/search-acceptance.hlpc) | Compare debouncing the search with debouncing its submission. Check what appears and which search finishes cancelled. | Prompt handlers, captured text and successful provider responses. Timer ties remain open. |
 | [Queued exports](examples/queued-exports.hlpc) | [Does an export keep its place during a retry?](design/proposals/policy-composition.md) Cancellation while queued, waiting or rendering | One session, two attempts at most. Rendering can continue privately after cancellation. |
+| [Instant build](examples/instant-build.hlpc) | A late wait sees completion. A tab with only the request ID can read the stored outcome after missing the notification. | Session-local history. Abandoning a result leaves external work free to finish. |
+| [Live scoreboard](examples/live-scoreboard.hlpc) | Correct a score without announcing a temporary change to the total. | The display and announcement handler share an observation boundary. |
+| [Waveform preview](examples/waveform-preview.hlpc) | Share a render across panels while keeping permission to display it separate. | Immutable audio revision. Last-viewer cancellation left open. |
+| [Palette history](examples/palette-history.hlpc) | Undo an invisible change to linked swatches, then edit again to reveal the difference. | Serial edits, single-level undo. |
+| [Stylus stream](examples/stylus-stream.hlpc) | A slow brush may skip interior samples but must finish each accepted stroke. | Single pen. A full buffer can refuse a stroke before it starts. |
 | [Draft recovery](USAGE.md#from-vibe-to-a-proposal) (in the usage guide) | Refine a standalone `VIBE` into a proposed guarantee and open questions | The author still decides what to adopt |
 | [Undo archive](examples/undo-archive.hlpc) | Work in progress with standalone and inline `VIBE`. A stale timer or tap must leave the latest offer alone. | One local inbox. Timer argument capture is explicit here and [open in general](SPECIFICATION.md#61-starting-versus-awaiting). The five-second delay is provisional. |
 | [HLPC highlighter](examples/highlighter.hlpc) | Lower-level parsing mixed with prose, including keywords inside `VIBE` | Tolerant structure, not a complete grammar |
@@ -26,10 +31,13 @@ Each file expresses a separate intent. The examples range from sketches to detai
 |---|---|---|
 | [Ragù alla Bolognese](examples/ragu-bolognese-recipe.hlpc) | A minimum simmer time, sensory judgement and the moment dinner can be announced | One cook and one batch. The clock alone cannot tell you when the meat is tender. |
 | [Playground relay](examples/relay-race.hlpc) | Events, permission to run and recovery after a dropped baton | House rules for one team. The referee supplies events in order. |
+| [Blind tea tasting](examples/blind-tasting.hlpc) | Does a card marked before the call but delivered afterwards count? | House rules use witnessed deposit. Prize eligibility remains open. |
 
 Try changing one detail in each story. If the meat is tender after 90 minutes, may the cook add milk? If the baton falls just after a completed lap, must anyone repeat that lap? Both answers are no. The recipe preserves a minimum duration, while the relay preserves progress through an interruption.
 
 ## Why these examples matter
+
+The [observation experiments](design/proposals/observation-boundaries.md) compare what the draft already promises with the local rules in these examples. Try removing a local guarantee and asking what the next observer can still infer.
 
 Try [Undo archive](examples/undo-archive.hlpc) with two messages. Archive A, then B. When A's timer fires, B's offer must remain visible. In a separate run, archive A, undo it and archive A again. Comparing message identifiers alone would let the first timer dismiss the second offer. A fresh ticket distinguishes the two actions. The opening `VIBE` explains why undo matters, while the guarantees say which outcomes to check.
 
