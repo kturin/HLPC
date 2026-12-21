@@ -1,6 +1,6 @@
 # HLPC draft language reference
 
-**v0.2.2 · Semantic reference, not a mandatory formal grammar**
+**v0.2.3 · Semantic reference, not a mandatory formal grammar**
 
 This document describes a working interpretation of HLPC. The operation family, separation of domain vocabulary, and main consolidation decisions are endorsed. Detailed semantics below are provisional where not already settled. Normative-sounding sentences define the proposed interpretation of this draft, not a released standard. An HLPC document need not use any particular subset of these constructs.
 
@@ -14,7 +14,7 @@ This document describes a working interpretation of HLPC. The operation family, 
 | `lowercase prose` | Contextual expression or informal description |
 | `# comment` | Commentary outside intended operational semantics |
 | Indentation | Nested scope or continuation of a statement |
-| `operation(args)` | Explicit invocation; parentheses may be omitted where obvious |
+| `operation(args)` | Operation call. Use `refresh()` even with no arguments. A bare name can refer to an operation without calling it. |
 | `object.property` | Reference to a member of an abstraction |
 
 Use familiar numbers, durations, quoted strings, tuples, collection literals and comparison operators. Do not require syntactic detail that adds no meaning. Lowercase words such as `is`, `exists`, `pending`, `none` or `success` may be ordinary contextual expressions or values; they are not uppercase reserved constructs merely by appearing frequently.
@@ -22,11 +22,11 @@ Use familiar numbers, durations, quoted strings, tuples, collection literals and
 ### 1.1 Formality is local
 
 ```hlpc
-SYNC COMPUTE is-valid-location(location)
+SYNC COMPUTE is-valid-location TAKES location
     RETURN location exists AND latitude is between -90 and 90
         AND longitude is between -180 and 180
 
-ASYNC READ reverse-geocode(location)
+ASYNC READ reverse-geocode TAKES location
     RETURN a human-readable address for location
 ```
 
@@ -161,14 +161,50 @@ The inventory below describes the working kernel. Compound constructs appear und
 
 ### 2.1 Grammatical composition (working)
 
-`AND`, `OR`, `NOT`, `ANY OF`, `ALL OF`, `NONE OF`, `FIRST OF`, `WHERE`, `AS`, `WITH`, `FROM`, `TO`, `ON`, `ONLY IF`, `UNLESS` are useful connectors, not separate fundamental behavioural concepts. Equality, membership and ranges may be expressed through familiar mathematical notation or readable prose. Connectors with natural-language overlap are contextual; a full grammar is not yet fixed. `ON FAILURE` is an illustrative outcome-handler form, with exact exceptional-outcome semantics open.
+`AND`, `OR`, `NOT`, `ANY OF`, `ALL OF`, `NONE OF`, `FIRST OF`, `WHERE`, `AS`, `TAKES`, `USING`, `CARRIES`, `SENDS`, `RECEIVES`, `BINDS`, `WITH`, `FROM`, `TO`, `ON`, `ONLY IF`, `UNLESS` are useful connectors, not separate fundamental behavioural concepts. Equality, membership and ranges may be expressed through familiar mathematical notation or readable prose. Connectors with natural-language overlap are contextual; a full grammar is not yet fixed. `ON FAILURE` is an illustrative outcome-handler form, with exact exceptional-outcome semantics open.
 
 The examples also use [`WITHIN`](GLOSSARY.md#within) to indicate a boundary and [`OVER`](GLOSSARY.md#over) to compare preferences. Their readings are working assumptions pending an author decision on connector status.
+
+#### Declarations and calls
+
+Use `TAKES` to declare inputs to an operation, module or parameterized extension. A declaration with no inputs needs only its name. In structured notation, parentheses attached to a name always indicate a call. Standalone parentheses still group arithmetic, composite values and dependencies. A call inside a declaration remains a call.
+
+```hlpc
+ACTION create-user
+    TAKES username
+    TAKES {email, language}
+    register(username, email, language)
+
+create-user("john", {language: polish, email: address})
+```
+
+The inline form `ACTION create-user TAKES username, {email, language}` declares the same inputs. Commas separate positional parameters. A braced group occupies one position and takes a mapping whose fields may appear in any order. `DEFINE Debounce AS invocation-policy TAKES duration` declares an extension parameter. Apply it with `WITH Debounce USING 300ms`. See [call notation](design/proposals/call-notation.md) for worked comparisons.
+
+#### Reading WITH
+
+To distinguish an extension from a [tagged value](design/DESIGN-STATUS.md#d27--tagged-values-and-pattern-matching), read what precedes `WITH`.
+
+| What comes before `WITH`? | Example | What the reader should infer |
+|---|---|---|
+| A call or declaration | `START search(query) WITH Latest PER panel` | Apply the named extension to the work. On state, `STATE orders = [] WITH Durable` attaches a persistence contract. |
+| A tag in a value expression | `RETURN deny WITH revoked` | Build a value tagged `deny` whose reason is `revoked`. Here `revoked` supplies data. Constructing the denial invokes no operation. |
+
+The extension's PascalCase name is a useful clue. The role of the expression to the left determines the reading. If a call with a policy supplies a payload, give its result a name first.
+
+```hlpc
+LET reason = AWAIT lookup-reason(badge)
+    WITH Timeout USING 5s
+RETURN deny WITH reason
+```
+
+`FINISHES WITH` is an existing outcome selector. In `WHEN attempt FINISHES WITH cancelled`, the handler selects an observed cancellation. It neither requests cancellation nor constructs a new outcome.
+
+For a declaration such as `TYPE verdict = grant OR deny CARRIES reason`, `CARRIES` describes the data a denial contains. In a `MATCH` branch, `deny BINDS why` selects a denial and makes its reason available locally as `why`. The name can differ from the declared field. The `grant` branch needs no binding. See the [worked example](design/proposals/call-notation.md#tagged-values-and-patterns).
 
 ## 3. Boundaries, ownership and values
 
 ```hlpc
-MODULE checkout-session(checkout-id)
+MODULE checkout-session TAKES checkout-id
 LIFETIME browser-session
 EXTERNAL checkout-server
 TYPE quote = (id, total, currency)
@@ -201,19 +237,19 @@ DERIVE dirty = revision != saved-revision
 `SYNC` means completion in the initiating execution before control proceeds. `ASYNC` means completion may be observed separately from initiation; it does not by itself guarantee a worker, parallelism, responsiveness or even a yield before every possible completion. Omitting the modifier leaves timing unconstrained unless context establishes it. These are behavioural contracts, not language-specific calling conventions.
 
 ```hlpc
-SYNC COMPUTE calculate-total(items)
+SYNC COMPUTE calculate-total TAKES items
     RETURN sum of item totals
 
 SYNC READ capture-cart
     RETURN atomic snapshot of shopping-cart
 
-ASYNC READ fetch-cart(id)
+ASYNC READ fetch-cart TAKES id
     RETURN AWAIT storage.read(id)
 
-SYNC ACTION replace-cart(items)
+SYNC ACTION replace-cart TAKES items
     SET shopping-cart = items
 
-ASYNC ACTION persist-cart(cart)
+ASYNC ACTION persist-cart TAKES cart
     RETURN AWAIT storage.write(cart)
 ```
 
@@ -230,7 +266,7 @@ OTHERWISE
     show-invalid-credentials()
 
 MATCH result
-    found(address): SET current-address = address
+    found BINDS address: SET current-address = address
     not-found: SET current-address = none
     OTHERWISE: display-failure(result)
 
@@ -241,6 +277,20 @@ WHILE queue is not empty
 
 Ordinary collection and domain operations are expressed as named calls. A block `WHILE` repeats; a temporal modifier `WHILE` limits applicability. Neither implies polling, automatic yielding or cancellation of already running operations. `UNTIL` terminates the indicated behaviour; whether a loop tests before its first iteration is a remaining grammar question when not obvious.
 
+#### Nested patterns
+
+Under [D28](design/DESIGN-STATUS.md#d28--nested-pattern-matching), `tag MATCH` selects the outer tag and continues matching against its single payload. The indented branches inspect that payload. A sibling at the outer indentation still matches the original value.
+
+```hlpc
+MATCH result
+    agreed MATCH
+        present BINDS value: SET merged[key] = value
+        absent: CONTINUE
+    conflict BINDS b, l, r: SET conflicts[key] = (base = b, left = l, right = r)
+```
+
+In the [settings merge loop](examples/three-way-merge.hlpc), `present WITH none` stores `none`. Only `absent` skips the key. Prefer the compact form when the intermediate value needs no name. [Explicit binding followed by another match](design/proposals/call-notation.md#nested-patterns) remains valid. When a tag carries several fields, bind them explicitly before matching a particular field.
+
 ### 5.1 Pull and push
 
 ![Value and event models](diagrams/reactivity.svg)
@@ -248,20 +298,22 @@ Ordinary collection and domain operations are expressed as named calls. A block 
 `STATE`, `DERIVE`, `COMPUTE` and `READ` express values and their relationships. A value can be inspected whenever needed. `EVENT`, `STREAM`, `EMIT` and `WHEN` express occurrences and their consequences. A state may persist; an event is an occurrence, not a boolean latch. An event does not imply replay or buffering.
 
 ```hlpc
-EVENT location-selected(location)
-STREAM gps-positions
+EVENT location-selected CARRIES location
+STREAM gps-positions CARRIES location
 STATE location = none
 DERIVE location-valid = is-valid-location(location)
 
-WHEN location-selected(value)
+WHEN location-selected RECEIVES value
     SET location = value
 
-WHEN gps-positions emits value
-    EMIT location-selected(value)
+WHEN gps-positions RECEIVES value
+    EMIT location-selected SENDS value
 
 WHEN location CHANGES
     START resolve-address(location)
 ```
+
+`CARRIES` declares a payload. `SENDS` supplies its values and `RECEIVES` binds them to local names. Use `IF` to filter after binding, as in `WHEN access-decided RECEIVES badge, outcome IF outcome is grant`. Events and individual stream emissions admit positional values and named mappings. A signal without data needs no payload clause. In the [stylus example](examples/stylus-stream.hlpc), a handler receives a whole sample before `MATCH` inspects its tag.
 
 `WHEN value CHANGES` observes a distinct transition; `WHEN condition BECOMES true` observes a false-to-true transition. For observers covered by an [atomic transition](#7-atomicity-and-state-transitions), compare its endpoints. Initial delivery, equality, event order, buffering and reentrancy are not implied. `FOR EACH value emitted by stream` is a working prose composition for stream consumption. Backpressure, replay, error and completion policies must be specified when relevant.
 
@@ -281,6 +333,8 @@ WHEN connected BECOMES true
 EVERY 30s WHILE connected
     START synchronize()
 ```
+
+For a known asynchronous call, use `START` or `AWAIT` when the waiting choice matters. Flag an ambiguous bare call. A synchronous call can stand alone. Unspecified timing remains open. See [D26](design/DESIGN-STATUS.md#d26--recognizing-calls-and-data-flow).
 
 Working distinction: a leading `WHEN` establishes a handler active for its declared lifetime; a trailing `WHEN` on `START` registers a one-shot deferred invocation. A handler can run again; a registered invocation runs at most once. Argument capture, clock origin, simultaneous triggers and precise periodic scheduling remain open. No implicit overlap policy is assumed by this draft. `START` alone leaves acceptance time open. A [Standard Library combination](#64-invocation-policies) can specify when acceptance occurs.
 
@@ -311,10 +365,10 @@ Under [D21](design/DESIGN-STATUS.md#d21--waiting-for-identified-work), a wait on
 ```hlpc
 START upload(file) AS upload-attempt
 
-WHEN upload-attempt FINISHES WITH success(result)
+WHEN upload-attempt FINISHES WITH success BINDS result
     display-result(result)
 
-WHEN upload-attempt FINISHES WITH failure(error)
+WHEN upload-attempt FINISHES WITH failure BINDS error
     display-error(error)
 
 WHEN upload-attempt FINISHES WITH cancelled
@@ -333,7 +387,7 @@ Policies describe invocation acceptance, ordering, overlap, timing, reuse and id
 WHEN search-input CHANGES
     START search(search-input)
         WITH Latest
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER search-session
 ```
 
@@ -362,7 +416,7 @@ Rollback, durability, distributed transactions and isolation mechanisms require 
 ![Precision and semantic role](diagrams/precision.svg)
 
 ```hlpc
-ASYNC ACTION withdraw(account, amount)
+ASYNC ACTION withdraw TAKES account, amount
     REQUIRE amount > 0
     GUARANTEE balance decreases by amount ON successful completion
     INVARIANT account.balance >= 0
@@ -394,7 +448,7 @@ HLPC supplies [built-in libraries](libraries/README.md) as ordinary extensions. 
 
 Prefer ordinary calls for ordinary operations. Use a reusable concept for domain vocabulary; use standardized policies where shared behavioural interpretation is beneficial. Add kernel semantics only when existing constructs cannot express the distinction equally clearly.
 
-`Button`, `Alert`, `PaymentProvider`, `Transaction`, `Monitor`, `Scenario`, `Idempotent` and `Durable` belong to extension vocabulary. `DEFINE` is the proposed means for expressing their intent. Its exact interpretation model is under design. No domain-specific uppercase vocabulary is required.
+`Button`, `Alert`, `PaymentProvider`, `Transaction`, `Monitor`, `Scenario`, `Idempotent` and `Durable` belong to extension vocabulary. `DEFINE` is the proposed means for expressing their intent. When introducing an extension, [use `AS` to indicate its category](EXTENSION-GUIDE.md#1-language-ownership) where helpful. This is a recommendation. The interpretation model remains under design. No domain-specific uppercase vocabulary is required.
 
 ## 10. Progressive refinement and conformance
 

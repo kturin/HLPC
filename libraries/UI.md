@@ -1,6 +1,6 @@
 # HLPC UI Library
 
-*HLPC v0.2.2 · Draft · Candidate controls*
+*HLPC v0.2.3 · Draft · Candidate controls*
 
 These [ordinary extensions](README.md) describe what users can observe when they interact with a control. Shape preferences apply only to the visible selection indicator. The label, interactive area and input method remain open.
 
@@ -9,7 +9,7 @@ These [ordinary extensions](README.md) describe what users can observe when they
 A button reports an activation. The [login example](../examples/login.hlpc) derives its enabled state from the form.
 
 ```hlpc
-DEFINE Button
+DEFINE Button AS archetype
     STATE visible = true
     STATE enabled = true
     EVENT clicked
@@ -24,13 +24,13 @@ DEFINE Button
 The [login form](../examples/login.hlpc) observes changes to a field. The [editor](../examples/intent-editor.hlpc) owns its text and handles proposed edits itself.
 
 ```hlpc
-DEFINE Input
+DEFINE Input AS archetype
     STATE value = none
     STATE mask-value = false
-    EVENT edited(new-value)
+    EVENT edited CARRIES new-value
     WHEN user edits the field
         IF the application supplies a live content binding
-            EMIT edited(new-value)
+            EMIT edited SENDS new-value
         OTHERWISE
             SET value = new-value
     GUARANTEE a bound input displays the content supplied by its owner
@@ -43,7 +43,7 @@ DEFINE Input
 A panel presents content supplied by its owner. Hiding the panel leaves the source data intact.
 
 ```hlpc
-DEFINE Panel
+DEFINE Panel AS archetype
     STATE visible = true
     STATE content = none
     GUARANTEE while visible the panel presents its current content
@@ -56,7 +56,7 @@ DEFINE Panel
 An alert draws attention to a condition. The [login form](../examples/login.hlpc) binds each alert’s visibility to a particular problem, so correcting the password can clear its warning without hiding an unrelated error.
 
 ```hlpc
-DEFINE Alert
+DEFINE Alert AS archetype
     STATE visible = false
     GUARANTEE while visible the alert communicates its associated condition
     FORBID presenting the alert while hidden
@@ -68,7 +68,7 @@ DEFINE Alert
 A group shares one selection. Each button represents a distinct value in that group.
 
 ```hlpc
-DEFINE RadioButton(group, value)
+DEFINE RadioButton AS archetype TAKES group, value
     PREFER a circular on-screen selection indicator
     REQUIRE value is unique within group
     DERIVE selected = group.selection equals value
@@ -83,7 +83,7 @@ DEFINE RadioButton(group, value)
 This draft treats a mixed state as a summary of several choices. For example, some of the files in a folder may be selected.
 
 ```hlpc
-DEFINE Checkbox
+DEFINE Checkbox AS archetype
     PREFER a square on-screen selection indicator
     STATE checked = false
     STATE indeterminate = false
@@ -99,7 +99,7 @@ DEFINE Checkbox
 A single selection refers to an option by identity. This draft clears the selection if that option disappears.
 
 ```hlpc
-DEFINE Select
+DEFINE Select AS archetype
     STATE options = []
     STATE selection = none
     WHEN user chooses option IF option is in options

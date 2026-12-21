@@ -20,16 +20,16 @@ The example chooses the first row. Its outer `Queue` sees one invocation per job
 To try the second row, move the queue inside the retry boundary. This fragment replaces the request handler and operation structure for the experiment. Keep the same retry limit, cancellation checks and private renderer.
 
 ```hlpc
-WHEN export-requested(folder, job, snapshot)
+WHEN export-requested RECEIVES folder, job, snapshot
     START export(folder, job, snapshot)
 
-ASYNC ACTION export(folder, job, snapshot)
+ASYNC ACTION export TAKES folder, job, snapshot
     LET outcome = AWAIT submit-attempt(folder, job, snapshot)
         WITH Retry
         PER job
     settle the live job and publish its final outcome atomically as in the example
 
-ASYNC ACTION submit-attempt(folder, job, snapshot)
+ASYNC ACTION submit-attempt TAKES folder, job, snapshot
     RETURN AWAIT render-attempt(job, snapshot)
         WITH Queue
         PER folder

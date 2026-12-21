@@ -1,4 +1,4 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # A quiz host can correct the team credited for an answer.
 MODULE quiz
 LIFETIME round
@@ -8,7 +8,7 @@ DERIVE total = red + blue
 DERIVE milestone-reached = total >= 8
 EVENT correction-requested
 EVENT bonus-requested
-EVENT total-announced(points)
+EVENT total-announced CARRIES points
 EVENT milestone-celebrated
 
 ASSUME commands are handled serially, once each in submission order
@@ -28,7 +28,7 @@ WHEN bonus-requested
         SET blue = blue + 1
 
 WHEN total CHANGES TO points
-    EMIT total-announced(points)
+    EMIT total-announced SENDS points
 
 WHEN milestone-reached BECOMES true
     EMIT milestone-celebrated

@@ -1,6 +1,6 @@
 # HLPC Standard Library
 
-*HLPC v0.2.2 · Draft · Reusable behaviour*
+*HLPC v0.2.3 · Draft · Reusable behaviour*
 
 Choose an [invocation policy](#invocation-policies) to control when work starts or overlaps, a [state or effect contract](#state-and-effect-contracts) to describe what survives or repeats, or a [monitor or scenario](#observation-and-scenarios) to check an expectation.
 
@@ -14,7 +14,7 @@ A **scope** identifies which invocations compete. For example, `PER folder` lets
 
 ### Latest
 
-An accepted invocation immediately supersedes earlier unfinished invocations in the same scope. They lose permission to publish results, including errors and status updates. A provider may still finish its physical work. With [Debounce](#debounceduration) on the same invocation and no other admission rule, acceptance occurs at submission.
+An accepted invocation immediately supersedes earlier unfinished invocations in the same scope. They lose permission to publish results, including errors and status updates. A provider may still finish its physical work. With [Debounce](#debounce) on the same invocation and no other admission rule, acceptance occurs at submission.
 
 ```hlpc
 DEFINE Latest AS invocation-policy
@@ -25,12 +25,12 @@ DEFINE Latest AS invocation-policy
     GUARANTEE superseded invocations cannot publish results
 ```
 
-### Debounce(duration)
+### Debounce
 
 Wait for a quiet period of `duration` before starting the body. Each new attempt replaces the waiting request and resets the timer. Continuous input can postpone the start indefinitely. On its own this policy leaves running work free to publish. With [Latest](#latest), replacing an accepted waiting invocation cancels it.
 
 ```hlpc
-DEFINE Debounce(duration) AS invocation-policy
+DEFINE Debounce AS invocation-policy TAKES duration
     WHEN invocation is attempted
         replace waiting invocation with newest invocation
         reset quiet period
@@ -77,12 +77,12 @@ DEFINE Parallel AS invocation-policy
     UNSPECIFIED concurrency limit and result ordering
 ```
 
-### Throttle(duration)
+### Throttle
 
 Space starts at least `duration` apart. Unlike a quiet period, this limit can allow work to start during continuous input. Specify which request survives a burst if the distinction matters.
 
 ```hlpc
-DEFINE Throttle(duration) AS invocation-policy
+DEFINE Throttle AS invocation-policy TAKES duration
     GUARANTEE consecutive starts are at least duration apart
     UNRESOLVED whether to drop intervening attempts or retain the newest
 ```
@@ -99,12 +99,12 @@ DEFINE Share AS invocation-policy
     UNRESOLVED when cancellation by a caller can stop the shared work
 ```
 
-### Cache(duration)
+### Cache
 
 Reuse a valid result for up to `duration` after storage. Specify the lookup key and what invalidates a result before expiry. [Share](#share) covers work still in progress.
 
 ```hlpc
-DEFINE Cache(duration) AS invocation-policy
+DEFINE Cache AS invocation-policy TAKES duration
     WHEN a successful result is stored
         retain it for at most duration
     WHEN an equivalent request finds a valid retained result
@@ -113,12 +113,12 @@ DEFINE Cache(duration) AS invocation-policy
     UNRESOLVED how to identify equivalent requests and whether to retain failures
 ```
 
-### Timeout(duration)
+### Timeout
 
 Limit a wait to `duration` from a declared starting point. Timing out can leave the external outcome unknown. When combining with [Retry](#retry), specify whether the deadline covers each attempt or the whole operation.
 
 ```hlpc
-DEFINE Timeout(duration) AS invocation-policy
+DEFINE Timeout AS invocation-policy TAKES duration
     WHEN duration elapses from the declared start of the wait without an outcome
         end the wait and report a timeout
     NOT GUARANTEED the external operation has stopped
@@ -127,7 +127,7 @@ DEFINE Timeout(duration) AS invocation-policy
 
 ### Retry
 
-Repeat only eligible unsuccessful attempts. State the attempt limit and the delay before each retry. A lost response can conceal a completed effect. Preserve the logical identity of work that must be [idempotent](#idempotentkey).
+Repeat only eligible unsuccessful attempts. State the attempt limit and the delay before each retry. The [export desk](../examples/queued-exports.hlpc) specifies eligible outcomes and timing in local guarantees. A lost response can conceal a completed effect. Preserve the logical identity of work that must be [idempotent](#idempotent).
 
 ```hlpc
 DEFINE Retry AS invocation-policy
@@ -145,19 +145,19 @@ DEFINE Retry AS invocation-policy
 Attach `Durable` to state that must survive a restart. In [building access control](../examples/building-access-control.hlpc), the controller needs its unsent audit entries after a power cycle.
 
 ```hlpc
-DEFINE Durable
+DEFINE Durable AS state-contract
     GUARANTEE committed state survives process termination and machine restart
     UNSPECIFIED persistence mechanism
 ```
 
 The contract covers committed state. It leaves the commit point to the application and makes no promise about destruction of the storage medium.
 
-### Idempotent(key)
+### Idempotent
 
 Attach `Idempotent` to an operation whose declared effects must occur at most once for a logical key. In [checkout](../examples/payment-checkout.hlpc), two attempts to fulfil the same order share an order identifier even if they run on different servers.
 
 ```hlpc
-DEFINE Idempotent(key)
+DEFINE Idempotent AS operation-contract TAKES key
     GUARANTEE repeated accepted invocations with same logical key
         do not duplicate declared observable effects
     UNRESOLVED retention and repeated-result contract unless provided
@@ -172,7 +172,7 @@ DEFINE Idempotent(key)
 A monitor states what an observer should find at a particular point. For example, the [greenhouse monitor](../examples/greenhouse.hlpc) checks the daily water total when an irrigation run finishes. Recording missing water belongs to the controller.
 
 ```hlpc
-DEFINE Monitor
+DEFINE Monitor AS interpretation-context
     GUARANTEE observation does not alter observed behaviour
     UNSPECIFIED observation mechanism
 ```
@@ -182,7 +182,7 @@ DEFINE Monitor
 A scenario describes a hypothetical sequence and its expected observations. The [Undo archive scenario](../examples/undo-archive.hlpc) asks what happens when an old timer fires after the same message has been archived again.
 
 ```hlpc
-DEFINE Scenario
+DEFINE Scenario AS interpretation-context
     given: initial conditions
     steps: hypothetical occurrences and operations
     expect: propositions about specified observations
@@ -198,13 +198,13 @@ The [extension guide](../EXTENSION-GUIDE.md#5-alternative-interpretation-context
 
 ### When does a new search supersede the old one?
 
-**Accepted default ([D20](../design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce)).** When the standard `Latest` and `Debounce(duration)` apply directly to the same invocation with no other admission constraints, accept it on submission. Supersede previous unfinished work immediately. Only the start of the new body waits for quiet.
+**Accepted default ([D20](../design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce)).** When the standard `Latest` and `Debounce USING duration` apply directly to the same invocation with no other admission constraints, accept it on submission. Supersede previous unfinished work immediately. Only the start of the new body waits for quiet.
 
 ```hlpc
 WHEN query CHANGES TO value
     START search(value)
         WITH Latest
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER search-session
 ```
 
@@ -217,10 +217,10 @@ To let an existing search keep publishing while the user types, debounce the ope
 ```hlpc
 WHEN query CHANGES TO value
     START submit-search(value)
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER search-input
 
-SYNC ACTION submit-search(value)
+SYNC ACTION submit-search TAKES value
     START search(value)
         WITH Latest
         PER search-session

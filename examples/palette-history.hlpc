@@ -1,4 +1,4 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # A drawing tool lets swatches share an ink. Undo must restore the link too.
 MODULE ink-palette
 LIFETIME drawing-session
@@ -8,20 +8,20 @@ STATE saved = none
 ASSUME edits and undo run serially and use existing swatches
 ASSUME ink identifiers and colour values are immutable
 
-SYNC READ colour-of(swatch)
+SYNC READ colour-of TAKES swatch
     RETURN colours[links[swatch]]
 
 SYNC READ capture-palette
     RETURN the current mappings of swatches to inks and inks to colours
     GUARANTEE later edits cannot change the captured mappings
 
-SYNC ACTION unlink(swatch)
+SYNC ACTION unlink TAKES swatch
     SET saved = capture-palette()
     LET ink = a fresh ink identifier
     SET colours[ink] = colour-of(swatch)
     SET links[swatch] = ink
 
-SYNC ACTION recolour(swatch, colour)
+SYNC ACTION recolour TAKES swatch, colour
     SET saved = capture-palette()
     SET colours[links[swatch]] = colour
 

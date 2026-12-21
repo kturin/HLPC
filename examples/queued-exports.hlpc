@@ -1,4 +1,4 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Does an export keep its place while waiting to retry?
 # This report desk orders exports independently for each folder.
 
@@ -6,10 +6,10 @@ MODULE report-desk
 LIFETIME one uninterrupted session
 EXTERNAL renderer
 
-EVENT export-requested(folder, job, snapshot)
-EVENT cancellation-requested(job)
-EVENT delivered(folder, job, document)
-EVENT failed(folder, job, reason)
+EVENT export-requested CARRIES folder, job, snapshot
+EVENT cancellation-requested CARRIES job
+EVENT delivered CARRIES folder, job, document
+EVENT failed CARRIES folder, job, reason
 
 ASSUME each request has a fresh job identifier and an immutable report snapshot
 ASSUME cancellation requests name previously accepted jobs
@@ -19,7 +19,7 @@ ASSUME appending a document always succeeds
 ASSUME the renderer returns a private document, busy or rejected
     and cannot write to the destination folder
 
-WHEN export-requested(folder, job, snapshot)
+WHEN export-requested RECEIVES folder, job, snapshot
     START export(folder, job, snapshot)
         WITH Queue
         PER folder
@@ -34,7 +34,7 @@ GUARANTEE unless cancelled, Retry makes exactly one more attempt if the first re
 GUARANTEE no other outcome triggers a retry and there is no third attempt
 GUARANTEE unless cancelled, the waiting export receives only the final attempt's outcome
 
-ASYNC ACTION render-attempt(job, snapshot)
+ASYNC ACTION render-attempt TAKES job, snapshot
     LET attempt = a fresh identifier for this rendering attempt
     RETURN AWAIT renderer.render(job, attempt, snapshot)
 
@@ -46,7 +46,7 @@ GUARANTEE on failure the settled state and failed event become visible together
 GUARANTEE the next job in this folder cannot start before the preceding job's
     settlement and event publication or its cancellation and release of its place
 # A subscriber may process a published event later. No replay is assumed.
-ASYNC ACTION export(folder, job, snapshot)
+ASYNC ACTION export TAKES folder, job, snapshot
     LET outcome = AWAIT render-attempt(job, snapshot)
         WITH Retry
         PER job
@@ -56,11 +56,11 @@ ASYNC ACTION export(folder, job, snapshot)
         MATCH outcome
             document:
                 append document to the folder
-                EMIT delivered(folder, job, document)
+                EMIT delivered SENDS folder, job, document
             OTHERWISE:
-                EMIT failed(folder, job, outcome)
+                EMIT failed SENDS folder, job, outcome
 
-WHEN cancellation-requested(job)
+WHEN cancellation-requested RECEIVES job
     ATOMIC WITHIN the destination folder of the job
         STOP IF job is settled
         mark job settled

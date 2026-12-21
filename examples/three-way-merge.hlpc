@@ -1,36 +1,37 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 MODULE merge-settings
 
 # Two editors changed independent settings from the same saved snapshot.
-# Each slot is absent or present(value). Even present(none) is a stored value.
+# Each slot is absent or present WITH value. Even present WITH none is a stored value.
 # Compare slots by tag and, when present, by exact scalar value.
 
-SYNC COMPUTE reconcile(base, left, right)
-    RETURNS agreed(slot), conflict(base, left, right)
+SYNC COMPUTE reconcile TAKES base, left, right
+    RETURNS agreed CARRIES slot OR conflict CARRIES base, left, right
     IF left = right
-        RETURN agreed(left)
+        RETURN agreed WITH left
     IF left = base
-        RETURN agreed(right)
+        RETURN agreed WITH right
     IF right = base
-        RETURN agreed(left)
-    RETURN conflict(base, left, right)
+        RETURN agreed WITH left
+    RETURN conflict WITH base, left, right
 
-SYNC COMPUTE merge(base, left, right)
+SYNC COMPUTE merge TAKES base, left, right
     REQUIRE three immutable maps from setting names to scalar values
     STATE merged = empty map
     STATE conflicts = empty map
 
     FOR EACH key in union of keys from base, left and right
         MATCH reconcile(slot(base, key), slot(left, key), slot(right, key))
-            agreed(present(value)): SET merged[key] = value
-            agreed(absent): CONTINUE
-            conflict(b, l, r): SET conflicts[key] = (base = b, left = l, right = r)
+            agreed MATCH
+                present BINDS value: SET merged[key] = value
+                absent: CONTINUE
+            conflict BINDS b, l, r: SET conflicts[key] = (base = b, left = l, right = r)
 
     RETURN (merged, conflicts)
 
-SYNC COMPUTE slot(settings, key)
+SYNC COMPUTE slot TAKES settings, key
     IF key exists in settings
-        RETURN present(settings[key])
+        RETURN present WITH settings[key]
     RETURN absent
 
 GUARANTEE merged and conflicts have disjoint keys
@@ -43,7 +44,7 @@ Scenario deletion-meets-edit
         right sets theme to "dark" and leaves zoom unchanged
         merge the three snapshots
     expect: merged contains only zoom = 125
-        the theme conflict retains present("light"), absent and present("dark")
+        the theme conflict retains present WITH "light", absent and present WITH "dark"
 
 Scenario both-clear-a-setting
     given: base has theme = "light"

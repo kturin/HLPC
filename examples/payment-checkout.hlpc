@@ -1,13 +1,13 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Design sketch, not a production or compliance specification.
-DEFINE PaymentProvider
+DEFINE PaymentProvider AS archetype
     CONST supported-methods
-    ASYNC ACTION create-payment(attempt)
+    ASYNC ACTION create-payment TAKES attempt
         GUARANTEE repeated creation with same identity cannot duplicate charge
-    ASYNC READ payment-status(attempt)
-        RETURNS pending, captured(evidence), closed-unpaid, unknown
-    ASYNC ACTION cancel-payment(attempt)
-    ASYNC READ verify-webhook(message, trusted-endpoint-context)
+    ASYNC READ payment-status TAKES attempt
+        RETURNS pending OR captured CARRIES evidence OR closed-unpaid OR unknown
+    ASYNC ACTION cancel-payment TAKES attempt
+    ASYNC READ verify-webhook TAKES message, trusted-endpoint-context
     GUARANTEE closed-unpaid excludes later capture for same attempt
 
 PaymentProvider card-provider
@@ -25,7 +25,7 @@ STATE attempts = [] WITH Durable
 STATE webhook-inbox = [] WITH Durable
 STATE fulfillment-outbox = [] WITH Durable
 
-ASYNC ACTION confirm-checkout(customer, checkout-id, quote-id, method, submission-id)
+ASYNC ACTION confirm-checkout TAKES customer, checkout-id, quote-id, method, submission-id
     REQUIRE authenticated customer
     verify authorization and apply rate limits
     DurableTransaction WITHIN checkout-storage
@@ -34,7 +34,7 @@ ASYNC ACTION confirm-checkout(customer, checkout-id, quote-id, method, submissio
         RETURN order IF order is paid
         RETURN active-attempt(order) IF exists
         LET quote = calculate-authoritative-quote(order)
-        RETURN quote-changed(quote) IF quote.id != quote-id
+        RETURN quote-changed WITH quote IF quote.id != quote-id
         RETURN rejected IF method unavailable OR fraud checks fail
         reserve inventory OR RETURN out-of-stock
         LET attempt = persist-attempt(order, quote, method)
@@ -43,14 +43,14 @@ ASYNC ACTION confirm-checkout(customer, checkout-id, quote-id, method, submissio
     RETURN attempt
     GUARANTEE repeated submission identity resolves to same logical outcome
 
-ASYNC ACTION prepare-payment(attempt-id)
+ASYNC ACTION prepare-payment TAKES attempt-id
     coordinate creation and cancellation using durable attempt state
     create or recover provider session using stable attempt identity
     preserve unknown state when provider outcome cannot be established
     START reconcile-payment(attempt-id) WITH First PER attempt-id
     FORBID unsafe retries beyond provider identity protection
 
-WHEN provider-webhook arrives WITH message
+WHEN provider-webhook RECEIVES message
     LET provider = provider associated with trusted endpoint
     STOP IF NOT AWAIT provider.verify-webhook(message, trusted-endpoint-context)
     durably record event once before acknowledging
@@ -63,13 +63,13 @@ EVERY 15s
 WHEN checkout-server begins
     recover unfinished preparation, reconciliation, webhooks and fulfillment
 
-ASYNC ACTION reconcile-payment(attempt-id)
+ASYNC ACTION reconcile-payment TAKES attempt-id
     LET attempt = load durable attempt by attempt-id
     LET provider = provider recorded for attempt
     LET evidence = AWAIT provider.payment-status(attempt)
     DurableTransaction WITHIN checkout-storage
         MATCH evidence
-            captured(details):
+            captured BINDS details:
                 verify recipient, amount, currency and payment identity
                 IF invalid or contradictory evidence OR unfulfillable order
                     record incident for resolution
@@ -82,7 +82,7 @@ ASYNC ACTION reconcile-payment(attempt-id)
             OTHERWISE:
                 retain unresolved attempt and reservation
 
-ASYNC ACTION request-cancellation(customer, order-id)
+ASYNC ACTION request-cancellation TAKES customer, order-id
     verify authorization
     LET attempt-id = identity of active attempt for order-id
     STOP IF attempt-id is absent
@@ -94,18 +94,20 @@ ASYNC ACTION request-cancellation(customer, order-id)
 WHEN fulfillment-outbox contains undelivered record
     START fulfill-order(record.order-id) WITH First PER record.order-id
 
-ASYNC ACTION fulfill-order(order-id)
-    WITH Idempotent(order-id)
+ASYNC ACTION fulfill-order TAKES order-id
+    WITH Idempotent USING order-id
     fulfill and record delivery with durable logical identity
     GUARANTEE repeated execution cannot duplicate fulfillment effects
 
-MODULE checkout-client(customer, checkout-id)
+MODULE checkout-client TAKES customer, checkout-id
 EXTERNAL server = checkout-server with authenticated customer context
 STATE checkout = none
 STATE submitting = false
 STATE uncertain = false
 STATE accepted-quote = none
 STATE method = none
+# The customer chooses a payment method in this checkout session.
+EVENT method-selected CARRIES method
 STATE submission-id = none WITH Durable
 DERIVE can-pay = checkout exists AND checkout is unpaid AND NOT checkout has active attempt
     AND NOT submitting AND NOT uncertain AND quote and method valid
@@ -119,15 +121,15 @@ Button cancel-payment
 
 WHEN checkout-session begins OR browser returns from provider
     recover unresolved submission identity before enabling payment
-    START refresh-checkout WITH Latest PER checkout-id
+    START refresh-checkout() WITH Latest PER checkout-id
 EVERY 3s WHILE uncertain OR checkout has active attempt OR checkout is none
-    START refresh-checkout WITH First PER checkout-id
+    START refresh-checkout() WITH First PER checkout-id
 WHEN customer accepts quote
     SET accepted-quote = checkout.quote.id
-WHEN customer selects method WITH selected-method
+WHEN method-selected RECEIVES selected-method
     SET method = selected-method
 WHEN pay.clicked IF can-pay
-    START submit-payment WITH First PER checkout-id
+    START submit-payment() WITH First PER checkout-id
 WHEN resume-payment.clicked
     open validated provider session
 WHEN cancel-payment.clicked
@@ -139,7 +141,7 @@ ASYNC ACTION submit-payment
     SET submitting = true
     persist new submission identity before transmission
     MATCH AWAIT server.confirm-checkout(customer, checkout-id, accepted-quote, method, submission-id)
-        quote-changed(quote): SET accepted-quote = none
+        quote-changed BINDS quote: SET accepted-quote = none
         attempt:
             SET uncertain = true
             display payment in progress
@@ -148,7 +150,7 @@ ASYNC ACTION submit-payment
         SET uncertain = true
     FINALLY
         SET submitting = false
-        START refresh-checkout WITH Latest PER checkout-id
+        START refresh-checkout() WITH Latest PER checkout-id
 
 ASYNC ACTION refresh-checkout
     LET snapshot = obtain authorized server snapshot

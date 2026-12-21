@@ -1,27 +1,27 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Badge access for the doors of one building.
 # Design sketch, not a life-safety, fire-code or security certification specification.
 # Precision is deliberately uneven: life-safety timing and revocation are exact,
 # credential cryptography and hardware are delegated.
 
-DEFINE DoorLock
+DEFINE DoorLock AS archetype
     STATE position = secured
     STATE door-open = false
     EVENT opened
     EVENT closed
     EVENT forced-open
-    SYNC ACTION release()
-    SYNC ACTION secure()
-    SYNC ACTION indicate(signal)
+    SYNC ACTION release
+    SYNC ACTION secure
+    SYNC ACTION indicate TAKES signal
     GUARANTEE release() takes physical effect without waiting for any network
     GUARANTEE forced-open is emitted when the door opens while position is secured
     NOT GUARANTEED secure() holds the door while door-open is true
     UNSPECIFIED fail-safe or fail-secure hardware, reader and sensor wiring
 
 TYPE rules = (badge, revoked, schedule, lockdown-override, issued-at)
-TYPE verdict = grant OR deny(reason)
+TYPE verdict = grant OR deny CARRIES reason
 
-MODULE door-controller(door)
+MODULE door-controller TAKES door
 LIFETIME controller power cycle
 EXTERNAL access-authority
 EXTERNAL fire-alarm-panel
@@ -37,39 +37,39 @@ STATE rule-cache = empty WITH Durable
 STATE cache-issued-at = never WITH Durable
 STATE audit-outbox = [] WITH Durable
 DERIVE cache-usable = cache-issued-at is not never AND 0s <= now - cache-issued-at <= cache-max-age
-# A DERIVE may read the clock; decide() below may not, so its moment is an argument.
+# A DERIVE may read the clock; the decide operation below may not, so its moment is an argument.
 
-EVENT badge-presented(badge)
-EVENT access-decided(badge, verdict)
+EVENT badge-presented CARRIES badge
+EVENT access-decided CARRIES badge, verdict
 
 # ---- Pure decision: same inputs, same verdict, no clock, no network ----
 
-SYNC COMPUTE decide(badge, entry, current-mode, moment)
-    RETURN deny(no-information) IF entry is none
-    RETURN deny(revoked) IF entry.revoked
-    RETURN deny(lockdown) IF current-mode is lockdown AND NOT entry.lockdown-override
-    RETURN deny(outside-schedule) IF moment is outside entry.schedule for door
+SYNC COMPUTE decide TAKES badge, entry, current-mode, moment
+    RETURN deny WITH no-information IF entry is none
+    RETURN deny WITH revoked IF entry.revoked
+    RETURN deny WITH lockdown IF current-mode is lockdown AND NOT entry.lockdown-override
+    RETURN deny WITH outside-schedule IF moment is outside entry.schedule for door
     RETURN grant
 
 # ---- Reads: may consult changing state, must not change anything relevant ----
 
-ASYNC READ ask-authority(badge)
+ASYNC READ ask-authority TAKES badge
     RETURN AWAIT access-authority.rules-for(badge, door)
-        WITH Timeout(authority-deadline)
+        WITH Timeout USING authority-deadline
     # The authority logs queries. That log is outside this contract on purpose.
 
-SYNC READ cached-entry(badge)
+SYNC READ cached-entry TAKES badge
     RETURN entry for badge in rule-cache IF cache-usable OTHERWISE none
 
 # ---- Admission ----
 
-WHEN badge-presented(badge)
+WHEN badge-presented RECEIVES badge
     START admit(badge)
         WITH First
         PER door
 # A second tap during a pending check is ignored, not queued.
 
-ASYNC ACTION admit(badge)
+ASYNC ACTION admit TAKES badge
     LET entry = AWAIT ask-authority(badge)
         OTHERWISE cached-entry(badge)    # on timeout or transport failure
     STATE outcome = none
@@ -82,7 +82,7 @@ ASYNC ACTION admit(badge)
                 lock.release()
                 START relock-after-use() WITH Latest PER door
     STOP IF outcome is none    # local revocation prevented a decision
-    EMIT access-decided(badge, outcome)
+    EMIT access-decided SENDS badge, outcome
     IF outcome is not grant
         lock.indicate(denied)
 
@@ -105,21 +105,21 @@ ASYNC ACTION relock-after-use
 # ---- Keeping rules current ----
 
 EVERY 5min
-    START refresh-cache WITH First PER door
+    START refresh-cache() WITH First PER door
 
 ASYNC ACTION refresh-cache
     LET snapshot = AWAIT access-authority.rules-snapshot(door)
-        WITH Timeout(30s)
+        WITH Timeout USING 30s
         WITH Retry
     ATOMIC WITHIN door-controller
         SET rule-cache = snapshot.rules
         SET cache-issued-at = snapshot.issued-at
     # issued-at comes from the authority, so a slow download cannot make old rules look fresh.
 
-WHEN access-authority emits badge-revoked(badge)
+WHEN access-authority.badge-revoked RECEIVES badge
     record revocation durably even if badge is absent from rule-cache
     mark badge revoked in rule-cache
-    CANCEL unfinished admit(badge) PER door
+    CANCEL unfinished admission for badge PER door
 
 # ---- Modes ----
 
@@ -132,12 +132,12 @@ WHEN fire-alarm-panel.alarm BECOMES inactive
     keep lock released UNTIL security staff resets this door
     # Reset sets mode = normal and secures the lock once the door is closed.
 
-WHEN access-authority emits lockdown-started
+WHEN access-authority.lockdown-started
     SET mode = lockdown UNLESS mode is fire-release
     CANCEL every unfinished admit PER door
     lock.secure() IF NOT lock.door-open AND mode is not fire-release
 
-WHEN access-authority emits lockdown-ended
+WHEN access-authority.lockdown-ended
     SET mode = normal IF mode is lockdown
 
 # ---- Alarms and audit ----
@@ -154,21 +154,21 @@ ASYNC ACTION watch-held-open
 WHEN lock.forced-open UNLESS mode is fire-release
     START alarm(forced-open)
 
-ASYNC ACTION alarm(kind)
+ASYNC ACTION alarm TAKES kind
     append (kind, current time) to audit-outbox
     START access-authority.notify-security(door, kind)
-        WITH Throttle(60s)
+        WITH Throttle USING 60s
         PER (door, kind)
 # Throttling limits notifications, never the audit record.
 
 EVERY 1min WHILE audit-outbox contains unsent entries
-    START upload-audit WITH First PER door
+    START upload-audit() WITH First PER door
 # Retry is bounded; this periodic restart is what makes eventual delivery follow.
 
 ASYNC ACTION upload-audit
-    WITH Idempotent(entry ids)
+    WITH Idempotent USING entry ids
     send oldest unsent entries to access-authority
-        WITH Timeout(10s)
+        WITH Timeout USING 10s
         WITH Retry
     mark entries sent only after acknowledgement
 
@@ -209,7 +209,7 @@ ASSUME local alarm delivery and actuation together fit the 1s release budget
 # ---- Observation and stress tests ----
 
 Monitor release-accountability
-    WHEN access-decided(badge, grant)
+    WHEN access-decided RECEIVES badge, outcome IF outcome is grant
         expect: the matching audit entry already exists in audit-outbox
     WHEN lock.position CHANGES TO released
         expect: a grant was just decided OR mode is fire-release
@@ -219,7 +219,7 @@ Scenario revoked-while-checking
     steps:
         B is presented
         revocation of B reaches the controller before the authority answers
-    expect: B is denied OR admit(B) is cancelled; the lock stays secured
+    expect: B is denied OR the admission for B is cancelled; the lock stays secured
 
 Scenario fire-during-lockdown
     given: mode is lockdown

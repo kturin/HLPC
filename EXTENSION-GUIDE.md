@@ -1,6 +1,6 @@
 # Writing and using extensions
 
-*v0.2.2 · Experimental semantics*
+*v0.2.3 · Experimental semantics*
 
 To use an existing definition, start with the [built-in libraries](libraries/README.md) or your project's definitions. To write one, choose the behaviour readers need to rely on and leave implementation choices open. The sketches below illustrate the extension mechanism.
 
@@ -13,6 +13,12 @@ Projects and built-in libraries can supply extensions at the same level. The dia
 The language should be able to describe reusable concepts without turning every useful concept into a reserved keyword. UI controls, transactions, monitoring, scenarios, storage and invocation policies belong to different abstraction layers. The author explicitly endorsed separating domain vocabulary from uppercase language constructs and exploring definitions in HLPC itself.
 
 `DEFINE` is our proposed general-purpose mechanism. It specifies what a reusable concept means, not necessarily how to instantiate or implement it. It is not yet a class system, macro system or formal metaprogramming facility.
+
+[Recommended practice](design/DESIGN-STATUS.md#d23--indicating-an-extension-category-with-as) is to write `DEFINE Name AS category` when the category helps readers understand how to use the definition. For example, [`DEFINE Latest AS invocation-policy`](libraries/STANDARD.md#latest) tells readers to apply the policy to an invocation. Explain unfamiliar categories and show a use alongside the definition. Omitting the category remains valid. The label alone cannot define how a reader should interpret the body.
+
+The library sketches use `archetype` for an instance with members, `block` for a group of statements, and `interpretation-context` for observations or scenarios. `state-contract` and `operation-contract` describe where a contract attaches. These are descriptive labels. Their interpretation still depends on the definition and its context.
+
+For example, `DEFINE RadioButton AS archetype TAKES group, value` declares the inputs. `RadioButton card-option USING payment-methods, card` supplies them when introducing an instance. A policy uses the same argument convention in `WITH Debounce USING 300ms`.
 
 The provisional visual convention is uppercase for language semantics, PascalCase for extensions, and kebab-case for application concepts. This draft uses PascalCase even for standard policies to test the strongest version of semantic economy. Standardizing an extension does not require making it a primitive.
 
@@ -31,15 +37,15 @@ WHEN login-button.clicked
     START authenticate(credentials)
 ```
 
-This distinguishes persistent property relationships from imperative effects. `show(alert)` is a domain operation; `DERIVE visible = condition` is a persistent relationship. A plain `=` in an instance is provisionally an initial/configuration value; use `DERIVE` when continuous dependency is intended. Property overrides, default values, ownership and parameter binding need more design.
+This distinguishes persistent property relationships from imperative effects. `show(alert)` is a domain operation; `DERIVE visible = condition` is a persistent relationship. A plain `=` in an instance is provisionally an initial/configuration value; use `DERIVE` when continuous dependency is intended. Property overrides, default values, ownership and binding across scopes need more design.
 
 For a project-specific example, define an HTTP endpoint and then bind its path and method.
 
 ```hlpc
-DEFINE HttpEndpoint
+DEFINE HttpEndpoint AS archetype
     CONST path
     CONST method
-    EVENT request-received(request)
+    EVENT request-received CARRIES request
     GUARANTEE every accepted request receives a response
         OR an explicit connection failure
 
@@ -52,7 +58,7 @@ No framework or runtime is implied. Extensions can also be contracts attached to
 
 ## 3. Persistence, repeatability and transactions
 
-Use the Standard Library’s [Durable](libraries/STANDARD.md#durable) on state and [Idempotent](libraries/STANDARD.md#idempotentkey) on an operation. The contracts answer different questions. Can the application recover a record after restart? Can it repeat a request without duplicating an effect?
+Use the Standard Library’s [Durable](libraries/STANDARD.md#durable) on state and [Idempotent](libraries/STANDARD.md#idempotent) on an operation. The contracts answer different questions. Can the application recover a record after restart? Can it repeat a request without duplicating an effect?
 
 ```hlpc
 STATE payment-attempts = []
@@ -62,8 +68,8 @@ STATE payment-attempts = []
 The illustrated durability boundary does not promise survival of storage destruction or other unspecified failures.
 
 ```hlpc
-ASYNC ACTION fulfill-order(order-id)
-    WITH Idempotent(order-id)
+ASYNC ACTION fulfill-order TAKES order-id
+    WITH Idempotent USING order-id
     perform fulfillment
 ```
 
@@ -72,7 +78,7 @@ Idempotency differs from local overlap protection: repeated invocations can happ
 A project can define a more specific contract for a block of operations. This one belongs to checkout.
 
 ```hlpc
-DEFINE DurableTransaction
+DEFINE DurableTransaction AS block
     GUARANTEE all enclosed durable changes commit OR none commit
     GUARANTEE declared conflicting operations are serialized
     GUARANTEE committed changes survive server restart
@@ -86,10 +92,10 @@ The [checkout example](examples/payment-checkout.hlpc) uses this contract. The [
 
 ## 4. Attach a policy to an invocation
 
-Use `WITH` to attach a policy. Use `PER` to identify the work that competes under that policy. For example, two export buttons for the same folder can share a queue.
+In `START export(job) WITH Queue`, `WITH` attaches a policy to the call. In `RETURN deny WITH revoked`, the tag `deny` takes a reason as data. See [Reading WITH](SPECIFICATION.md#reading-with). Use `PER` to identify the work that competes under that policy. For example, two export buttons for the same folder can share a queue.
 
 ```hlpc
-WHEN export-requested(folder, job, snapshot)
+WHEN export-requested RECEIVES folder, job, snapshot
     START export(folder, job, snapshot)
         WITH Queue
         PER folder
@@ -105,7 +111,7 @@ The Standard Library sketches [Monitor and Scenario](libraries/STANDARD.md#obser
 
 ```hlpc
 Monitor lookup-consistency
-    WHEN address-published(result)
+    WHEN address-published RECEIVES result
         expect: result.location is current-location
 
 Scenario stale-result

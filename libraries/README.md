@@ -1,6 +1,6 @@
 # Built-in libraries
 
-*HLPC v0.2.2 · Draft*
+*HLPC v0.2.3 · Draft*
 
 HLPC ships reusable vocabulary as ordinary [extensions](../EXTENSION-GUIDE.md). “Built-in” describes who supplies the library. D15 gives project authors the same expressive capabilities as library authors. How to define contexts such as `invocation-policy` [remains open](../design/proposals/define-bootstrapping.md) for both.
 

@@ -1,13 +1,13 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # An editor starts a build. A results tab can open after a cache hit.
 MODULE build-history
 LIFETIME editor-session
 EXTERNAL builder
 STATE outcomes = empty map
-EVENT build-requested(id, source)
-EVENT stop-waiting(id)
+EVENT build-requested CARRIES id, source
+EVENT stop-waiting CARRIES id
 # This event reports the session's decision, which may precede physical completion.
-EVENT build-finished(id)
+EVENT build-finished CARRIES id
 
 ASSUME each request has a fresh id and an immutable source snapshot
 ASSUME each request starts once with its original arguments and the builder returns an artifact or a failure value
@@ -16,25 +16,25 @@ ASSUME outcomes are immutable snapshots including the artifacts they reference
 ASSUME stop requests name an already requested build
 ASSUME the session stays open and ready continuations eventually run
 
-WHEN build-requested(id, source)
+WHEN build-requested RECEIVES id, source
     START build(id, source) AS attempt
 
-ASYNC ACTION build(id, source)
+ASYNC ACTION build TAKES id, source
     # A returned failure value is data. The wrapper can still finish successfully.
     LET outcome = AWAIT builder.run(source)
     settle(id, outcome)
 
 # A session can abandon a build locally even if the builder keeps working.
-WHEN stop-waiting(id)
+WHEN stop-waiting RECEIVES id
     settle(id, abandoned)
 
-SYNC ACTION settle(id, outcome)
+SYNC ACTION settle TAKES id, outcome
     STOP IF outcomes contains id
     SET outcomes[id] = outcome
-    EMIT build-finished(id)
+    EMIT build-finished SENDS id
 
 # A results tab calls this operation with the id of a requested build.
-ASYNC READ result-for(id)
+ASYNC READ result-for TAKES id
     AWAIT UNTIL outcomes contains id
     RETURN outcomes[id]
 

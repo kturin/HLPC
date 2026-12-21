@@ -12,6 +12,8 @@ Automated (with file:line findings):
     (GLOSSARY.md), a glossary pending word, or an allowlisted acronym.
     Multi-word constructs resolve as sequences first (FOR EACH,
     NOT GUARANTEED, ONLY IF, ON FAILURE, ANY OF, ...).
+  - Checklist 1: flag legacy call-shaped declarations, event payloads,
+    patterns and policy arguments in recognizable structured positions.
   - Checklist 3: PascalCase names are known extension vocabulary or are
     DEFINE'd in the same file (advisory otherwise: "clear from domain
     context" is human judgment).
@@ -79,7 +81,7 @@ STATE_RE = re.compile(r"^\s*STATE\s+([a-z][a-z0-9-]*)")
 DEFINE_RE = re.compile(r"^\s*DEFINE\s+([A-Z][A-Za-z0-9]*)")
 OPDECL_RE = re.compile(
     r"^\s*(?:(SYNC|ASYNC)\s+)?(COMPUTE|READ|ACTION)\s+"
-    r"([a-z][a-z0-9-]*)\s*(?:\(([^)]*)\))?"
+    r"([a-z][a-z0-9-]*)\b(?:\s+TAKES\s+(.+))?"
 )
 EFFECT_KEYWORDS = ("SET", "EMIT", "START", "CANCEL")
 
@@ -166,7 +168,8 @@ def parse_vocabulary(findings: list[Finding]) -> dict:
         try:
             library = (ROOT / STANDARD_LIBRARY).read_text(encoding="utf-8")
             policies = re.findall(
-                r"^DEFINE (\w+)(?:\([^\n]*\))? AS invocation-policy\n((?:[ \t]+[^\n]*\n)+)",
+                r"^DEFINE (\w+) AS invocation-policy(?: TAKES [^\n]+)?\n"
+                r"((?:[ \t]+[^\n]*\n)+)",
                 library, re.M)
             if not policies:
                 raise ValueError("no invocation policy definitions found")
@@ -189,7 +192,7 @@ def parse_vocabulary(findings: list[Finding]) -> dict:
             if "belong to extension vocabulary" in line:
                 for t in backtick_tokens(line):
                     name = t.split("(")[0].strip()
-                    if re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
+                    if PASCAL_RE.fullmatch(name):
                         vocab["extensions"].add(name)
     except (OSError, ValueError) as exc:
         findings.append(Finding("SPECIFICATION.md/GLOSSARY.md", 0, "ERROR",
@@ -307,6 +310,68 @@ def check_vocabulary(unit: dict, vocab: dict, findings: list[Finding]):
             i += 1
 
 
+# Only inspect positions where a name has a known grammatical role.
+# AWAIT can also name an event, a duration or already identified work.
+LEGACY_NOTATION = (
+    (r"^(?:(?:SYNC|ASYNC)\s+)?(?:ACTION|READ|COMPUTE|MODULE|DEFINE)\s+[\w.-]+\(",
+     "declare inputs with TAKES or omit the empty parameter list"),
+    (r"^(?:EVENT|STREAM)\s+[\w.-]+\(", "declare the payload with CARRIES"),
+    (r"^EMIT\s+[\w.-]+\(", "supply the payload with SENDS"),
+    (r"^WHEN\s+[\w.-]+\([^)]*\)(?:\s+IF\b|$)", "check for a payload to bind with RECEIVES"),
+    (r"^WHEN\s+[\w.-]+\s+WITH\b", "bind the event or stream payload with RECEIVES"),
+    (r"\bFINISHES\s+WITH\s+(?:success|failure)\(", "bind the outcome payload with BINDS"),
+    (r"\bWITH\s+[A-Z][A-Za-z0-9]*\(", "configure an extension with USING"),
+    (r"^[a-z][\w-]*\(.+\):", "match a tag with BINDS or a nested MATCH"),
+    (r"^START\s+[\w.-]+(?:$|\s+(?:AS|PER|WITH|WHEN|AFTER)\b)",
+     "use parentheses on an operation call, even when it takes no arguments"),
+)
+
+
+def check_notation(unit: dict, findings: list[Finding]):
+    for lineno, code in unit["lines"]:
+        for pattern, hint in LEGACY_NOTATION:
+            if re.search(pattern, code.strip()):
+                findings.append(Finding(unit["path"], lineno, "ADVISORY",
+                                        f"possible legacy notation: {hint} (checklist 1)"))
+
+
+def operation_parameters(header: str, lines: list[tuple[int, str]],
+                         idx: int, indent: int) -> set[str]:
+    """Collect simple names from inline, repeated and block TAKES clauses."""
+    names = set()
+    def collect(text):
+        for part in text.split(","):
+            name = part.strip(" {}")
+            if re.fullmatch(r"[a-z][a-z0-9-]*", name):
+                names.add(name)
+
+    collect(header)
+    block_indent = None
+    item_indent = None
+    for _, code in lines[idx + 1:]:
+        text = code.strip()
+        if not text:
+            continue
+        depth = len(code) - len(code.lstrip())
+        if depth <= indent:
+            break
+        if block_indent is not None and depth > block_indent:
+            # Deeper lines can describe the preceding parameter in prose.
+            if item_indent is None:
+                item_indent = depth
+            if depth == item_indent:
+                collect(text)
+            continue
+        if text == "TAKES":
+            block_indent, item_indent = depth, None
+        elif text.startswith("TAKES "):
+            collect(text[6:])
+            block_indent = None
+        else:
+            break
+    return names
+
+
 def check_pascalcase(unit: dict, vocab: dict, findings: list[Finding]):
     known = vocab["extensions"] | unit["defined"]
     for lineno, code in unit["lines"]:
@@ -342,10 +407,9 @@ def check_effect_contracts(unit: dict, findings: list[Finding]):
     for idx, (lineno, code) in enumerate(lines):
         m = OPDECL_RE.match(code)
         if m:
-            params = {p.strip() for p in (m.group(4) or "").split(",")
-                      if p.strip()}
-            decls.append((idx, m.group(2), m.group(3), params,
-                          len(code) - len(code.lstrip())))
+            indent = len(code) - len(code.lstrip())
+            params = operation_parameters(m.group(4) or "", lines, idx, indent)
+            decls.append((idx, m.group(2), m.group(3), params, indent))
             if m.group(2) == "ACTION":
                 action_names.add(m.group(3))
     for idx, kind, name, params, indent in decls:
@@ -556,6 +620,7 @@ def main() -> int:
     units = hlpc_units()
     for unit in units:
         check_vocabulary(unit, vocab, findings)
+        check_notation(unit, findings)
         check_pascalcase(unit, vocab, findings)
         check_effect_contracts(unit, findings)
         check_policy_scope(unit, vocab, findings)
@@ -584,7 +649,7 @@ def main() -> int:
         print(f"\nSummary: {errors} error(s), {advisories} advisory "
               f"findings.")
 
-    print("\nAutomated: checklist 1 (vocabulary), 3 (PascalCase), "
+    print("\nAutomated: checklist 1 (vocabulary and notation), 3 (PascalCase), "
           "6 (effect contracts), 7 (policy scope); version labels; "
           "kernel vocabulary agreement; links and anchors.")
     print("Human judgment: checklist 2 (removed constructs: no inventory), "

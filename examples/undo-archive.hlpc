@@ -1,4 +1,4 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Work in progress. One local inbox, no server or persistence contract yet.
 VIBE
     I swipe through my mail on the train. Sometimes I catch the wrong message.
@@ -12,12 +12,12 @@ STATE archived = empty set of message identifiers
 STATE offer = none
 DERIVE undo-prompt = (offer.message, offer.ticket) IF offer exists OTHERWISE none
 
-EVENT archive-requested(message)
-EVENT undo-requested(ticket)
+EVENT archive-requested CARRIES message
+EVENT undo-requested CARRIES ticket
 ASSUME each undo request carries the ticket of the prompt tapped by the user
 ASSUME archive, undo and expiry transitions are serialized in this inbox
 
-WHEN archive-requested(message)
+WHEN archive-requested RECEIVES message
     STOP IF message is in archived
     LET ticket = a fresh identifier for this archive action
     ATOMIC
@@ -26,13 +26,13 @@ WHEN archive-requested(message)
     # Trial delay for this sketch.
     START expire(ticket) AFTER 5s
 
-WHEN undo-requested(ticket)
+WHEN undo-requested RECEIVES ticket
     ATOMIC
         STOP IF offer is absent OR offer.ticket != ticket
         remove offer.message from archived
         SET offer = none
 
-ACTION expire(ticket)
+ACTION expire TAKES ticket
     ATOMIC
         STOP IF offer is absent OR offer.ticket != ticket
         SET offer = none

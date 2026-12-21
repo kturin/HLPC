@@ -1,6 +1,6 @@
 # HLPC glossary
 
-*v0.2.2 · Draft quick reference*
+*v0.2.3 · Draft quick reference*
 
 This glossary gives a one-line meaning for each construct in the draft. It is a lookup aid, not a source of semantics. [SPECIFICATION.md](SPECIFICATION.md), the [extension guide](EXTENSION-GUIDE.md) and the [library references](libraries/README.md) take precedence over this glossary. [DESIGN-STATUS.md](design/DESIGN-STATUS.md) records which meanings are accepted and which are still proposals.
 
@@ -69,7 +69,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 |---|---|
 | `IF` | Evaluates a condition at the current point. |
 | `OTHERWISE` | Fallback branch or value. |
-| `MATCH` | Selects the applicable pattern or outcome. |
+| `MATCH` | Selects the applicable pattern or outcome. [`tag MATCH`](SPECIFICATION.md#nested-patterns) continues matching against the selected tag's single payload. |
 | `WHILE` | Repeats, or limits applicability, while a condition holds. |
 | `UNTIL` | Names the condition that ends a behaviour or a wait. |
 | `FOR EACH` | Applies behaviour to each member of a collection or each emission. |
@@ -115,8 +115,14 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `AND`, `OR`, `NOT` | Logical combination. |
 | `ANY OF`, `ALL OF`, `NONE OF`, `FIRST OF` | Combination over a group of conditions or dependencies. |
 | `WHERE` | Narrows or qualifies a reference. |
-| `AS` | Names a value or an invocation, for example `START upload(file) AS attempt`. |
-| `WITH` | Attaches a policy or an outcome, for example `WITH Latest` or `FINISHES WITH failure(error)`. |
+| `AS` | Names a value or invocation, as in `START upload(file) AS attempt`. In a definition, [`AS` can indicate the recommended usage category](EXTENSION-GUIDE.md#1-language-ownership), as in `DEFINE Latest AS invocation-policy`. |
+| `WITH` | [Read the expression on the left](SPECIFICATION.md#reading-with). A call or declaration takes an extension (`WITH Latest`, `WITH Durable`). A tag takes a payload (`deny WITH revoked`). The phrase `FINISHES WITH cancelled` selects an outcome. |
+| `TAKES` | Declares positional inputs or named groups for an operation, module or extension. See [declarations and calls](SPECIFICATION.md#declarations-and-calls). |
+| `USING` | Supplies extension arguments, as in `WITH Debounce USING 300ms`. |
+| `CARRIES` | Declares the data associated with an event, stream emission or tagged alternative. |
+| `SENDS` | Supplies the payload of an emission, as in `EMIT edited SENDS current-text`. |
+| `RECEIVES` | Binds incoming data to local names. In `WHEN edited RECEIVES text`, the handler can use `text`. Use `IF` for filtering. |
+| `BINDS` | Extracts a matched payload into local names. In `deny BINDS why`, the branch can use `why` for the supplied reason. |
 | `FROM`, `TO` | Source and target, for example `CHANGES TO value`. |
 | `ON` | Attaches a condition or handler, for example `ON FAILURE`. Outcome semantics are open. |
 | `ONLY IF`, `UNLESS` | Conditional applicability. |
@@ -125,7 +131,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 
 A **built-in library** is a collection of ordinary extensions supplied with HLPC. Projects may substitute their own definitions. The [Standard Library](libraries/STANDARD.md) covers invocation policies, state and effect contracts, monitors and scenarios.
 
-These are not kernel constructs. Their notation, such as `WITH Latest`, is a working choice. See [EXTENSION-GUIDE.md](EXTENSION-GUIDE.md).
+These are not kernel constructs. Attach a policy with `WITH Latest` or supply arguments with `WITH Debounce USING 300ms`. See [EXTENSION-GUIDE.md](EXTENSION-GUIDE.md).
 
 | Name | Meaning |
 |---|---|
@@ -134,12 +140,12 @@ These are not kernel constructs. Their notation, such as `WITH Latest`, is a wor
 | `Queue` | Runs accepted work in acceptance order, without overlap. |
 | `Parallel` | Lets independent invocations overlap. |
 | `Share` | Reuses equivalent work that is already in progress. |
-| `Debounce(duration)` | Delays the body until input has been quiet for the duration. With `Latest` and no other admission rule, acceptance happens before the wait. |
-| `Throttle(duration)` | Limits how often work starts. |
-| `Timeout(duration)` | Bounds waiting or execution at a stated boundary. |
+| `Debounce` | Delays the body until input has been quiet for the duration. With `Latest` and no other admission rule, acceptance happens before the wait. |
+| `Throttle` | Limits how often work starts. |
+| `Timeout` | Bounds waiting or execution at a stated boundary. |
 | `Retry` | Repeats specified unsuccessful outcomes under a bounded policy. |
-| `Cache(duration)` | Reuses earlier results while they remain valid. |
-| `Idempotent(key)` | [Repeated invocations](libraries/STANDARD.md#idempotentkey) with the same logical key cannot duplicate declared effects. |
+| `Cache` | Reuses earlier results while they remain valid. |
+| `Idempotent` | [Repeated invocations](libraries/STANDARD.md#idempotent) with the same logical key cannot duplicate declared effects. |
 | `Durable` | [Committed state](libraries/STANDARD.md#durable) survives process termination and machine restart. |
 | `DurableTransaction` | [Checkout contract](EXTENSION-GUIDE.md#3-persistence-repeatability-and-transactions) for all-or-nothing durable changes, serialization of declared conflicts and restart durability. |
 | `Monitor` | [Observes behaviour](libraries/STANDARD.md#monitor) without altering it. |
@@ -153,7 +159,7 @@ The [UI](libraries/UI.md) and [SQL](libraries/SQL.md) libraries propose these do
 | `Panel` | Presents its current content while visible. |
 | `Alert` | Communicates a condition while visible. |
 | `Button` | Reports activation while visible and enabled. |
-| `RadioButton(group, value)` | Represents one option in a group with at most one selection. |
+| `RadioButton` | Represents one option in a group with at most one selection. |
 | `Checkbox` | Toggles a choice and can display a mixed state. |
 | `Select` | Tracks a single option and clears the selection if that option disappears. |
 | `Query`, `ResultSet` | A read and its successful result, which may contain zero rows. |

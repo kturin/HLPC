@@ -1,4 +1,4 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Low-level design fragment for tolerant HLPC semantic highlighting.
 MODULE hlpc-highlighter
 TYPE token = (text, kind, source-range)
@@ -6,7 +6,7 @@ TYPE analysis = (revision, tokens, tree, symbols, highlights, diagnostics)
 CONST reserved-vocabulary = language reference vocabulary
 STATE document-analysis PER document-id
 
-SYNC COMPUTE tokenize(text)
+SYNC COMPUTE tokenize TAKES text
     STATE cursor = 0
     LET tokens = []
     WHILE cursor < text.length
@@ -23,7 +23,7 @@ SYNC COMPUTE tokenize(text)
         SET cursor = end of consumed range
     RETURN tokens
 
-SYNC COMPUTE parse(tokens)
+SYNC COMPUTE parse TAKES tokens
     LET root = synthetic module
     LET parents = stack containing root
     FOR EACH significant source line in order
@@ -47,14 +47,14 @@ SYNC COMPUTE parse(tokens)
         preserve unexpected nesting and annotate uncertainty
     RETURN root
 
-SYNC COMPUTE resolve-symbols(tree)
+SYNC COMPUTE resolve-symbols TAKES tree
     collect declarations and lexical scopes
     resolve potential references against nearest visible declarations
     annotate known operation effects, values and extension concepts
     preserve unresolved prose without treating it as invalid syntax
     RETURN symbol annotations
 
-ASYNC COMPUTE analyze(snapshot, previous-analysis)
+ASYNC COMPUTE analyze TAKES snapshot, previous-analysis
     LET tokens = tokenize(snapshot.text)
     LET tree = parse(tokens)
     LET symbols = resolve-symbols(tree)
@@ -65,9 +65,9 @@ ASYNC COMPUTE analyze(snapshot, previous-analysis)
 
 WHEN document text CHANGES OR document opens
     invalidate previous decorations immediately
-    START refresh(document.snapshot) WITH Latest WITH Debounce(50ms) PER document-id
+    START refresh(document.snapshot) WITH Latest WITH Debounce USING 50ms PER document-id
 
-ASYNC ACTION refresh(snapshot)
+ASYNC ACTION refresh TAKES snapshot
     LET result = AWAIT analyze(snapshot, document-analysis)
     ATOMIC WITHIN document-session
         STOP IF document is closed OR snapshot.revision != document.revision

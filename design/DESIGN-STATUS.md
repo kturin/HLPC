@@ -1,6 +1,6 @@
 # Design status and open questions
 
-*v0.2.2 · Draft design status*
+*v0.2.3 · Draft design status*
 
 ## Accepted foundation
 
@@ -21,14 +21,14 @@
 | D13 | Ordinary modules and reactive handlers express system behaviour; `Monitor` and `Scenario` are extension concepts. |
 | D14 | Explore `DEFINE` for in-language reusable semantic concepts. The direction is endorsed; its semantics are not settled. |
 
-The motto “Formal until not formal, but formally obvious when not formal” and language-of-intent framing come directly from the project author. The [manifesto’s design principles](../MANIFESTO.md#iii-design-principles) include a working synthesis of the discussions. Check the accepted decisions above for their status. Removed keyword alternatives are deliberately excluded from the active documents.
+The motto “Formal until not formal, but formally obvious when not formal” and language-of-intent framing come directly from the project author. The [manifesto’s design principles](../MANIFESTO.md#iii-design-principles) include a working synthesis of the discussions. See the accepted foundation above and [D25 on ease of recognition](#d25--ease-of-recognition) for their status. Removed keyword alternatives are deliberately excluded from the active documents.
 
 ## Working conventions selected for this draft
 
 | Choice | Reason / status |
 |---|---|
-| Version v0.2.2 | Identifies this draft revision. Its proposals remain provisional. |
-| PascalCase extensions and `WITH Latest`, `WITH Debounce(...)` | Distinct ownership and composability; final policy notation open. |
+| Version v0.2.3 | Identifies this draft revision. Its proposals remain provisional. |
+| PascalCase extensions and `WITH Latest`, `WITH Debounce USING duration` | D26 distinguishes extension configuration from calls. General policy composition remains open. |
 | Indentation, kebab-case identifiers, contextual prose | Readable convention; formal/informal delimiters and parsing rules open. |
 | `DERIVE` explicitly for live bindings | Avoid ambiguity with initial/configuration assignment. |
 | Leading versus trailing `WHEN` | Persistent handler versus one-shot deferred invocation; provisional. |
@@ -37,7 +37,7 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 | Unspecified omitted timing | No implied synchronous contract; context may refine it. |
 | [Candidate kernel](../SPECIFICATION.md#2-candidate-semantic-kernel) | Working inventory excluding connectors, policies and unresolved `FLOW`. Not final vocabulary. |
 | `VIBE` on one line or with an indented body | Indented prose continues the passage under D17. |
-| `WITH Durable`, `Idempotent(key)`, `DurableTransaction WITHIN boundary` | Reusable effect/lifetime/consistency contracts; syntax experimental. |
+| `WITH Durable`, `Idempotent`, `DurableTransaction WITHIN boundary` | Reusable effect/lifetime/consistency contracts; syntax experimental. |
 
 ## Open design agenda
 
@@ -143,7 +143,7 @@ Decisions D01 to D14 above predate this log.
 - **Status:** accepted
 - **Question:** May an earlier search still publish while a newly submitted search waits for quiet?
 - **Options considered:** Accept at submission, accept after the quiet period, or leave acceptance to each application.
-- **Decision:** When the standard `Latest` and `Debounce(duration)` apply directly to the same invocation without additional admission constraints, accept it on submission. Supersede earlier unfinished invocations in the same scope immediately and delay only the new body's start. An accepted invocation cancelled while waiting has an observable `FINISHES WITH cancelled` outcome. Physical termination is not guaranteed.
+- **Decision:** When the standard `Latest` and `Debounce USING duration` apply directly to the same invocation without additional admission constraints, accept it on submission. Supersede earlier unfinished invocations in the same scope immediately and delay only the new body's start. An accepted invocation cancelled while waiting has an observable `FINISHES WITH cancelled` outcome. Physical termination is not guaranteed.
 - **Reasoning:** A new submission makes previous work obsolete even while input continues. Authors who want the previous work to remain eligible can [debounce submission separately](../libraries/STANDARD.md#delayed-acceptance).
 - **Affects:** [Standard Library](../libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one), [invocation policies](../SPECIFICATION.md#64-invocation-policies), glossary and [search example](../examples/search-acceptance.hlpc). This settles neither the general order of policy composition nor acceptance for other combinations.
 - **Decided by:** The author.
@@ -168,6 +168,82 @@ Decisions D01 to D14 above predate this log.
 - **Decision:** Under D10, covered observers see a single transition. `CHANGES` and `BECOMES` compare its endpoints through all derived relationships. Inner blocks preserve every enclosing guarantee. Flag any effect that could compromise indivisibility, including events and calls to other operations. Delivery across distinct transitions remains a separate contract.
 - **Reasoning:** A speaker can reveal an intermediate total even when the display stays correct. Observability determines the conflict. Internal calculations remain free to serve reads inside the block.
 - **Affects:** [Atomicity](../SPECIFICATION.md#7-atomicity-and-state-transitions), glossary, [review guidance](../USAGE.md#reviewing-an-atomic-transition) and [scoreboard](../examples/live-scoreboard.hlpc). General resolution of boundary names remains open.
+- **Decided by:** The author.
+
+### D23 — Indicating an extension category with AS
+
+- **Date:** 2026-12-21
+- **Status:** accepted as recommended practice
+- **Question:** How can a definition tell readers what kind of use to expect?
+- **Options considered:** Infer the category from the body, recommend an explicit category or require one.
+- **Decision:** Recommend `DEFINE Name AS category` when it helps readers understand the intended use. A definition may omit the category.
+- **Reasoning:** A policy, a control and a block can otherwise have identical headers despite different uses. The existing `AS` convention gives readers a clue without requiring a fixed set of categories.
+- **Affects:** [Extension guide](../EXTENSION-GUIDE.md#1-language-ownership), [semantic ownership](../SPECIFICATION.md#9-semantic-ownership) and glossary. Category interpretation remains open. D24 and D26 cover parameter notation.
+- **Decided by:** The author.
+
+### D24 — Positional parameters and named groups
+
+- **Date:** 2026-12-21
+- **Status:** accepted for the call notation revision
+- **Question:** Do braces merely format a parameter list or group inputs by name?
+- **Options considered:** Treat braced and unbraced lists as equivalent, or reserve braces for a mapping.
+- **Decision:** In operation declarations, `TAKES source, target` declares positional parameters. `TAKES {source, target}` accepts a mapping with named fields in any order. A mapping can occupy a position alongside ordinary arguments. Allow inline and indented parameter declarations.
+- **Reasoning:** Readers can tell where order matters and pass related values together.
+- **Affects:** [Call notation](proposals/call-notation.md). See [D26](#d26--recognizing-calls-and-data-flow) for the subsequent decisions on modules, extensions and events.
+- **Decided by:** The author.
+
+### D25 — Ease of recognition
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** What should guide a recommendation when different forms express the same intent?
+- **Options considered:** Treat recognition as an incidental readability benefit or make it a primary design goal.
+- **Decision:** Minimize the effort required to recognize a statement's purpose. Prefer the form that makes its role clear with less surrounding context, even when that takes more words.
+- **Reasoning:** A reader reviewing unfamiliar work should be able to distinguish a declaration, a call and a reaction before learning the domain vocabulary.
+- **Affects:** [Manifesto](../MANIFESTO.md#iii-design-principles), [README](../README.md) and [proposal review](../CONTRIBUTING.md#evaluate-a-proposed-change). Individual notation choices remain separate decisions.
+- **Decided by:** The author.
+
+### D26 — Recognizing calls and data flow
+
+- **Date:** 2026-12-21
+- **Status:** accepted for the call notation revision
+- **Question:** How can readers recognize calls and follow data flow without first learning the domain vocabulary?
+- **Options considered:** Share parentheses across roles or reserve them after a name for calls. Infer the waiting choice or make it explicit. Use a generic connector or distinguish payload directions.
+- **Decision:** In structured notation, reserve `name(...)` for operation calls and require parentheses even for `name()`. Keep grouping parentheses for expressions, composite values and grouped dependencies. Extend D24's `TAKES` to modules and parameterized extensions. Supply extension arguments with `USING`, as in `WITH Debounce USING 300ms`.
+- **Execution:** When the waiting choice matters for a known asynchronous operation, express it with `START` or `AWAIT`. Flag an ambiguous bare call. Synchronous calls can stand alone. Unspecified timing stays open.
+- **Events and streams:** Use `CARRIES` to declare payloads, `SENDS` to supply values and `RECEIVES` to bind local names. Support positional values and named mappings. Allow local renaming and use `IF` for filtering. Apply the same vocabulary to individual stream emissions where the roles correspond.
+- **Reasoning:** A reader can distinguish a request for work from a declaration, a configured policy or a listener receiving data. The choice to wait remains visible independently of the call shape.
+- **Affects:** [Call notation](proposals/call-notation.md). The reference, glossary, libraries, tools and examples follow this convention. No change to D20 or D21.
+- **Decided by:** The author.
+
+### D27 — Tagged values and pattern matching
+
+- **Date:** 2026-12-21
+- **Status:** accepted for the call notation revision
+- **Question:** How can a reader distinguish declaring a variant, supplying data and extracting that data without using call syntax?
+- **Options considered:** Reuse event vocabulary, distinguish binding explicitly, use named mappings throughout or reuse `TAKES` for matching.
+- **Decision:** A tag declares its payload with `CARRIES`. Construct the tagged value with `WITH`. In a matching branch, `BINDS` introduces local names for the payload. A tag without a payload stands alone.
+- **Reasoning:** `deny WITH revoked` supplies a reason. `deny BINDS why` gives the matched reason a local name. The surrounding construct distinguishes a tag carrying data from an extension attached to work or state.
+- **Affects:** [Reading WITH](../SPECIFICATION.md#reading-with), [glossary](../GLOSSARY.md#connectors-working-not-counted-in-the-kernel), [extension guide](../EXTENSION-GUIDE.md#4-attach-a-policy-to-an-invocation) and [call notation](proposals/call-notation.md#tagged-values-and-patterns). See [D28](#d28--nested-pattern-matching) for nesting.
+- **Decided by:** The author.
+
+### D28 — Nested pattern matching
+
+- **Date:** 2026-12-22
+- **Status:** accepted for the call notation revision
+- **Question:** How can a branch inspect a tagged payload without introducing an unnecessary local name?
+- **Options considered:** Explicit binding and another match, grouped patterns, a new connector, implicit nesting or a trailing `MATCH`.
+- **Decision:** Prefer `tag MATCH` when the tag carries a single value and the branch only needs to match that value. Keep `tag BINDS name:` followed by `MATCH name` available. For multiple payload fields, bind them explicitly and select the field to inspect.
+- **Reasoning:** The trailing keyword signals that the indented lines continue matching. An explicit name helps when another instruction also uses the intermediate value.
+- **Affects:** [Reference](../SPECIFICATION.md#nested-patterns), [glossary](../GLOSSARY.md), [notation comparison](proposals/call-notation.md#nested-patterns) and [settings merge](../examples/three-way-merge.hlpc).
+- **Decided by:** The author.
+
+### D29 — Draft v0.2.3
+
+- **Date:** 2026-12-22
+- **Status:** accepted
+- **Decision:** Label the [call notation revision](proposals/call-notation.md) v0.2.3.
+- **Reasoning:** Readers can now distinguish calls from declarations, payloads and patterns by their notation. The version identifies which conventions an example follows.
 - **Decided by:** The author.
 
 ## Change discipline

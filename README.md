@@ -2,9 +2,11 @@
 
 HLPC (High Level Pseudo Code) is a language for humans and language models to **express, review, refine and communicate software intent**.
 
+A primary goal is to **make the purpose of each statement easy to recognize at a glance**. Even before you understand the application, you should be able to tell whether a line defines an operation, calls it, or promises something about its behaviour.
+
 You can sketch an application, explain an existing system, describe an algorithm or specify precise behavioural guarantees. You choose how much detail and formality the purpose calls for.
 
-**Founding manifesto and draft language reference · v0.2.2 · 2026-12-21**
+**Founding manifesto and draft language reference · v0.2.3 · 2026-12-22**
 
 > It’s not a specification language (unless you want it to be).
 > 
@@ -27,7 +29,7 @@ VIBE Let me look up an address without sharing everywhere I've been.
 One possible refinement makes the disclosure boundary explicit.
 
 ```hlpc
-ASYNC READ reverse-geocode(location)
+ASYNC READ reverse-geocode TAKES location
     RETURN a human-readable address for location
     GUARANTEE only the requested location is disclosed to the provider
     UNSPECIFIED provider selection and address formatting
@@ -66,18 +68,18 @@ Panel lookup-panel
     DERIVE visible = result exists
     DERIVE content = human-readable result (address, progress or failure message)
 
-ASYNC READ reverse-geocode(location)
-    RETURNS found(address), not-found, unavailable
+ASYNC READ reverse-geocode TAKES location
+    RETURNS found CARRIES address OR not-found OR unavailable
     RETURN lookup outcome from geo-api, normalized to a declared outcome
 
 WHEN location-map.selected-location CHANGES TO location
     SET result = pending
     START resolve-address(location)
         WITH Latest
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER location-map
 
-ASYNC ACTION resolve-address(location)
+ASYNC ACTION resolve-address TAKES location
     SET result = AWAIT reverse-geocode(location)
 
 GUARANTEE a new selection immediately supersedes previous lookups,

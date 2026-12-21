@@ -17,7 +17,7 @@ For instance, suppose lookup A is running when the user selects B. A finishes du
 1. **Selective precision.** What must observers be able to rely on? Which details can remain open?
 2. **Independence.** Can one property change without changing another? For example, an asynchronous computation can still be pure. Keep `COMPUTE`, `READ` and `ACTION` independent of `SYNC` and `ASYNC`.
 3. **Economy.** Try an ordinary operation, composition or reusable definition. What meaning would be lost without a new primitive?
-4. **Readability.** Compare alternatives side by side. Can a reader tell which parts carry language-defined meaning and which depend on context?
+4. **[Ease of recognition](MANIFESTO.md#vi-the-test-of-a-language-decision).** Compare the same example side by side with unfamiliar names. Can a reader identify each statement's role on the first pass? Which clues come from the language and which require surrounding context? For equivalent behaviour, recommend the form that takes less effort to recognize. Explain any trade-off with brevity.
 5. **Consequences.** Try a counterexample involving concurrent work, failure or a hidden effect. Does the guarantee still follow? Does the proposal force an unnecessary implementation choice?
 
 Use uppercase for language constructs and connectors. PascalCase for extensions and kebab-case for application identifiers are working conventions. Keep unverified claims about prior art tentative.

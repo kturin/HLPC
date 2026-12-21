@@ -1,6 +1,6 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Run the same edits with mode set to immediate or delayed.
-MODULE search-box(mode)
+MODULE search-box TAKES mode
 LIFETIME search-session
 REQUIRE mode is fixed for this session
 REQUIRE mode is immediate OR delayed
@@ -16,16 +16,16 @@ ASSUME the provider returns matching documents successfully
 WHEN search-input.value CHANGES TO text IF mode is immediate
     START search(text)
         WITH Latest
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER search-session
 
 # Alternative. Editing schedules a submission. The old search may still publish.
 WHEN search-input.value CHANGES TO text IF mode is delayed
     START submit-search(text)
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER search-input
 
-SYNC ACTION submit-search(text)
+SYNC ACTION submit-search TAKES text
     START search(text)
         WITH Latest
         PER search-session
@@ -33,7 +33,7 @@ SYNC ACTION submit-search(text)
 GUARANTEE in delayed mode a search is accepted when submit-search submits it
 
 # Both modes use the same search and label results with their original query.
-ASYNC ACTION search(text)
+ASYNC ACTION search TAKES text
     LET matches = AWAIT catalogue.find(text)
     SET displayed = (query = text, documents = matches)
 

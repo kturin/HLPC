@@ -1,12 +1,12 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # An audio editor can show the same clip in a timeline and a detail view.
 MODULE waveform-previews
 LIFETIME editor-session
 EXTERNAL renderer
 STATE binding = empty map from panel to ticket
 STATE display = empty map from panel to preview
-EVENT opened(panel, ticket, key)
-EVENT closed(panel, ticket)
+EVENT opened CARRIES panel, ticket, key
+EVENT closed CARRIES panel, ticket
 
 ASSUME each opening has a fresh ticket, even when reusing the same panel and clip
 ASSUME a key fixes immutable audio revision, channel and resolution
@@ -14,19 +14,19 @@ ASSUME panel events are processed serially in order and each call captures its a
 ASSUME ready loads resume eventually and binding checks and writes are serialized together
 ASSUME renderer returns either a waveform or an error value
 
-WHEN opened(panel, ticket, key)
+WHEN opened RECEIVES panel, ticket, key
     ATOMIC
         SET binding[panel] = ticket
         SET display[panel] = loading
     START load(panel, ticket, key)
 
-WHEN closed(panel, ticket)
+WHEN closed RECEIVES panel, ticket
     ATOMIC
         STOP IF binding[panel] != ticket
         SET binding[panel] = none
         SET display[panel] = none
 
-ASYNC ACTION load(panel, ticket, key)
+ASYNC ACTION load TAKES panel, ticket, key
     LET result = AWAIT renderer.render(key)
         WITH Share
         PER editor-session

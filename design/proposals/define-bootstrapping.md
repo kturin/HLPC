@@ -43,7 +43,7 @@ before the sketch means anything.
 | `Button` | [UI library](../../libraries/UI.md#button) and [instance](../../EXTENSION-GUIDE.md#2-domain-abstractions) | Object definition | State, activation and the click event, with instance properties bound by `DERIVE` |
 | `HttpEndpoint` | EXTENSION-GUIDE.md section 2 | Object definition | Same object model plus a `GUARANTEE` over request/response |
 | `Durable` | [Standard Library](../../libraries/STANDARD.md#durable) | Attached contract | Attaches to a `STATE` declaration (`WITH Durable`) |
-| `Idempotent(key)` | [Standard Library](../../libraries/STANDARD.md#idempotentkey) | Attached contract | Attaches to an `ACTION` declaration (`WITH Idempotent(...)`) |
+| `Idempotent` | [Standard Library](../../libraries/STANDARD.md#idempotent) | Attached contract | Attaches to an `ACTION` declaration (`WITH Idempotent USING key`) |
 | `DurableTransaction` | EXTENSION-GUIDE.md section 3 | Block extension | Encloses statements (`WITHIN`); the block semantics are "working notation" |
 | `First`, `Latest`, `Queue`, `Debounce` | the Standard Library | Invocation policies | An `invocation-policy` context: admission events ("invocation is attempted", "is accepted"), start events, a scope key, an "unfinished" predicate |
 | `Monitor` | [Standard Library](../../libraries/STANDARD.md#monitor) | Interpretation context | Observations are assertions, not instructions; "observation does not alter observed behaviour" |
@@ -116,8 +116,7 @@ open. D15 lets projects replace library definitions.
 
 The [open extension questions](../../EXTENSION-GUIDE.md#6-open-extension-questions)
 cover binding, name resolution, versioning, block extensions and policy
-composition. For example, `Idempotent(key)` and `Debounce(duration)` still need
-parameter binding, and `DurableTransaction WITHIN` remains working notation.
+composition. [D26](../DESIGN-STATUS.md#d26--recognizing-calls-and-data-flow) settles how to write parameters and arguments. Their scope and default values remain open, and `DurableTransaction WITHIN` remains working notation.
 The [composition experiments](policy-composition.md) explore acceptance and
 initiation separately.
 

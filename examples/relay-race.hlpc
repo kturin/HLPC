@@ -1,5 +1,5 @@
-# HLPC v0.2.2
-MODULE playground-relay(team)
+# HLPC v0.2.3
+MODULE playground-relay TAKES team
 
 # House rules. Four runners take turns running a lap from the same line.
 # The referee calls each event in order. A dropped baton goes back to its carrier.
@@ -7,11 +7,11 @@ REQUIRE team lists four distinct runners in running order
 ASSUME referee calls are accurate and handled one at a time
 
 EVENT whistle
-EVENT lap-completed(runner)
+EVENT lap-completed CARRIES runner
 EVENT dropped
-EVENT recovered-by(runner)
-EVENT passed-to(runner)
-EVENT team-finished(team)
+EVENT recovered-by CARRIES runner
+EVENT passed-to CARRIES runner
+EVENT team-finished CARRIES team
 
 STATE leg = 1
 STATE phase = waiting
@@ -25,17 +25,17 @@ WHEN whistle IF phase is waiting
 WHEN dropped IF phase is running OR phase is exchanging
     SET baton-down = true
 
-WHEN recovered-by(runner) IF baton-down AND runner is carrier
+WHEN recovered-by RECEIVES runner IF baton-down AND runner is carrier
     SET baton-down = false
 
-WHEN lap-completed(runner) IF runner is permitted-runner AND runner is carrier
+WHEN lap-completed RECEIVES runner IF runner is permitted-runner AND runner is carrier
     IF leg = 4
         SET phase = finished
-        EMIT team-finished(team)
+        EMIT team-finished SENDS team
     OTHERWISE
         SET phase = exchanging
 
-WHEN passed-to(runner) IF phase is exchanging AND NOT baton-down
+WHEN passed-to RECEIVES runner IF phase is exchanging AND NOT baton-down
     IF runner is next runner after carrier in team
         ATOMIC
             SET leg = leg + 1

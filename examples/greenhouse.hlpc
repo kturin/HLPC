@@ -1,25 +1,25 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Controlled-environment greenhouse — intent sketch.
 # Not an agronomic, electrical or safety-certification specification.
 # Precision is deliberately uneven: control limits, the irreversibility of applied
 # water and the fail-safe direction of sensors are exact; plant physiology, the
 # control algorithm and hardware are delegated.
 
-DEFINE GrowingZone
+DEFINE GrowingZone AS archetype
     CONST crop
     CONST target-moisture-range
     CONST daily-water-limit
     STATE soil-moisture = none
     STATE fault = none
-    SYNC ACTION record-reading(value)
+    SYNC ACTION record-reading TAKES value
         SET soil-moisture = value
-    SYNC ACTION raise-fault()
+    SYNC ACTION raise-fault
         SET fault = raised
-    SYNC ACTION clear-fault()
+    SYNC ACTION clear-fault
         SET fault = none
     UNSPECIFIED sensor hardware, placement and calibration
 
-TYPE reading = plausible(value) OR implausible(raw) OR sensor-unavailable
+TYPE reading = plausible CARRIES value OR implausible CARRIES raw OR sensor-unavailable
 
 GrowingZone basil-bed
     crop = basil
@@ -61,9 +61,9 @@ DERIVE heating-needed = air-temperature exists
 
 # ---- Fast safety path: push. Readings arrive as a stream; react per reading. ----
 
-STREAM air-temperature-readings
+STREAM air-temperature-readings CARRIES temperature
 
-WHEN air-temperature-readings emits value
+WHEN air-temperature-readings RECEIVES value
     SET air-temperature = value
     IF value is above critical-temperature AND NOT emergency
         emergency-response()
@@ -74,7 +74,7 @@ WHEN air-temperature-readings emits value
 # ---- Slow agronomic path: pull. Poll each zone on a fixed cadence. ----
 
 EVERY scan-interval
-    START scan-irrigation-needs WITH First PER greenhouse-control
+    START scan-irrigation-needs() WITH First PER greenhouse-control
 
 ASYNC ACTION scan-irrigation-needs
     FOR EACH zone in growing-zones
@@ -82,38 +82,38 @@ ASYNC ACTION scan-irrigation-needs
             CONTINUE
         LET outcome = AWAIT read-zone-moisture(zone)
         MATCH outcome
-            plausible(value):
+            plausible BINDS value:
                 zone.record-reading(value)
                 IF below-target(zone, value) AND NOT emergency AND zone.fault is none
                     START irrigate(zone) AS irrigation-run
                         WITH First
-                        WITH Timeout(irrigation-timeout)
+                        WITH Timeout USING irrigation-timeout
                         PER irrigation-pump
-            implausible(raw):
+            implausible BINDS raw:
                 raise-sensor-fault(zone)
             sensor-unavailable:
                 raise-sensor-fault(zone)
 
-SYNC COMPUTE below-target(zone, moisture)
+SYNC COMPUTE below-target TAKES zone, moisture
     RETURN moisture is below zone.target-moisture-range.low
 
-ASYNC READ read-zone-moisture(zone)
-    RETURNS plausible(value), implausible(raw), sensor-unavailable
+ASYNC READ read-zone-moisture TAKES zone
+    RETURNS plausible CARRIES value OR implausible CARRIES raw OR sensor-unavailable
     RETURN AWAIT soil-sensor.read(zone)
         # a raw value is classified against the plausible range; calibration is UNSPECIFIED
 
 # ---- Irrigation: an irreversible, cumulative action. ----
 
-ASYNC ACTION irrigate(zone)
+ASYNC ACTION irrigate TAKES zone
     STOP IF emergency OR zone.fault is not none
     irrigation-valve.open(zone)
     WHILE zone.soil-moisture is below zone.target-moisture-range.low
         LET outcome = AWAIT read-zone-moisture(zone)
         MATCH outcome
-            plausible(value):
+            plausible BINDS value:
                 zone.record-reading(value)
                 AWAIT 2s
-            implausible(raw):
+            implausible BINDS raw:
                 raise-sensor-fault(zone)
                 STOP
             sensor-unavailable:
@@ -142,15 +142,15 @@ WHEN irrigation-run FINISHES WITH cancelled
 
 # ---- Sensor integrity: fail-safe direction. ----
 
-SYNC ACTION raise-sensor-fault(zone)
+SYNC ACTION raise-sensor-fault TAKES zone
     zone.raise-fault()
     CANCEL unfinished irrigation for zone PER irrigation-pump
     START alarm(sensor-fault)
 
-WHEN operator-console emits fault-acknowledged(zone)
+WHEN operator-console.fault-acknowledged RECEIVES zone
     START re-validate-sensor(zone)
 
-ASYNC ACTION re-validate-sensor(zone)
+ASYNC ACTION re-validate-sensor TAKES zone
     LET ok = AWAIT soil-sensor.self-test(zone)
     IF ok
         zone.clear-fault()
@@ -179,7 +179,7 @@ SYNC ACTION emergency-response
     heater.stop()
     START alarm(critical-temperature)
 
-ASYNC ACTION alarm(kind)
+ASYNC ACTION alarm TAKES kind
     notify the alarm system
     record (kind, current time)
 

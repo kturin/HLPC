@@ -1,6 +1,6 @@
 # Integrating HLPC into agent-assisted development
 
-*HLPC v0.2.2 · Draft*
+*HLPC v0.2.3 · Draft*
 
 Use this guide to configure when an agent reads HLPC, what it may do and how people review its work. Point the agent at [Using HLPC](USAGE.md) for the practical instructions on writing, interpreting and checking intent. A project can use that guide on its own.
 

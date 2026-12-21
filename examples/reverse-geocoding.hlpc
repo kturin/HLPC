@@ -1,4 +1,4 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 MODULE reverse-geocoding
 LIFETIME map-session
 EXTERNAL geo-api
@@ -8,13 +8,13 @@ STATE result = none
 STATE lookup-status = idle
 DERIVE address = result.address IF result exists AND result.revision is revision OTHERWISE none
 
-SYNC COMPUTE valid(location)
+SYNC COMPUTE valid TAKES location
     RETURN location exists AND location.latitude is between -90 and 90
         AND location.longitude is between -180 and 180
 
-ASYNC READ reverse-geocode(location)
+ASYNC READ reverse-geocode TAKES location
     RETURN AWAIT geo-api.resolve(location)
-        WITH Timeout(5s)
+        WITH Timeout USING 5s
 
 Input coordinates
 Button retry
@@ -30,7 +30,7 @@ WHEN coordinates.value CHANGES TO value
         SET lookup-status = idle
     START resolve(location, revision)
         WITH Latest
-        WITH Debounce(300ms)
+        WITH Debounce USING 300ms
         PER map-session
 
 WHEN retry.clicked IF retry.enabled
@@ -38,7 +38,7 @@ WHEN retry.clicked IF retry.enabled
         WITH Latest
         PER map-session
 
-ASYNC ACTION resolve(requested-location, requested-revision)
+ASYNC ACTION resolve TAKES requested-location, requested-revision
     STOP IF NOT valid(requested-location)
     STATE lookup-needed = false
     ATOMIC WITHIN map-session
@@ -50,7 +50,7 @@ ASYNC ACTION resolve(requested-location, requested-revision)
     ATOMIC WITHIN map-session
         STOP IF requested-revision != revision
         MATCH outcome
-            found(value):
+            found BINDS value:
                 SET result = (revision = requested-revision, address = value)
                 SET lookup-status = success
             OTHERWISE:

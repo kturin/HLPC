@@ -1,8 +1,12 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # A drawing tablet can produce points faster than a sketch pad can draw.
 MODULE sketch-pad
 LIFETIME drawing-session
-STREAM samples
+TYPE pen-sample = down CARRIES id, point
+    OR move CARRIES id, point
+    OR up CARRIES id, point
+    OR abort CARRIES id
+STREAM samples CARRIES pen-sample
 STATE active = none
 STATE path = []
 STATE drawing = []
@@ -21,23 +25,25 @@ GUARANTEE the next accepted down is delivered after the previous terminal sample
 GUARANTEE retained moves from a stroke arrive after its down and in source order among themselves
 UNSPECIFIED which interior moves are retained and whether they arrive before up
 
-WHEN samples emits down(id, point)
-    SET active = id
-    SET path = [point]
-
-WHEN samples emits move(id, point) IF active = id
-    append point to path
-
-WHEN samples emits up(id, point) IF active = id
-    ATOMIC
-        append a frozen copy of path ending at point to drawing
-        SET path = []
-        SET active = none
-
-WHEN samples emits abort(id) IF active = id
-    ATOMIC
-        SET path = []
-        SET active = none
+WHEN samples RECEIVES sample
+    MATCH sample
+        down BINDS id, point:
+            SET active = id
+            SET path = [point]
+        move BINDS id, point:
+            IF active = id
+                append point to path
+        up BINDS id, point:
+            IF active = id
+                ATOMIC
+                    append a frozen copy of path ending at point to drawing
+                    SET path = []
+                    SET active = none
+        abort BINDS id:
+            IF active = id
+                ATOMIC
+                    SET path = []
+                    SET active = none
 
 GUARANTEE a late move from a finished stroke cannot extend the next stroke
 GUARANTEE an aborted stroke leaves no mark in drawing

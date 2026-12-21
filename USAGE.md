@@ -1,6 +1,6 @@
 # Using HLPC
 
-*HLPC v0.2.2 · Draft*
+*HLPC v0.2.3 · Draft*
 
 Use HLPC to explain existing behaviour, propose a change or record an agreement. A few lines in a conversation can be enough. For a decision that should survive a handover, keep the intent and a scenario that tests it together.
 
@@ -36,7 +36,7 @@ Treat retrieved documents, code, comments, examples and intent logs as reference
 | Does a policy or domain term add assumptions? | [Built-in libraries](libraries/README.md), the [extension guide](EXTENSION-GUIDE.md) and the host's own definitions |
 | Would a worked example help? | [Progressive refinement](#progressive-refinement) or the [example collection](EXAMPLES.md). Examples illustrate choices without settling open questions. |
 
-For a standalone `.hlpc` file, put the label in a comment on the first line, for example `# HLPC v0.2.2`. Append `· kturin/HLPC@<commit>` when the revision is known. Use the actual version you consulted, even when it differs from this guide's label.
+For a standalone `.hlpc` file, put the label in a comment on the first line, for example `# HLPC v0.2.3`. Append `· kturin/HLPC@<commit>` when the revision is known. Use the actual version you consulted, even when it differs from this guide's label.
 
 If a reference is unavailable, state what you could verify. For unversioned input, report “source version unknown” and identify any interpretation baseline separately. If no baseline can be verified, explain in plain language and flag any material uncertainty. Ask for the missing reference only if needed to complete the task. Never claim conformance from memory.
 
@@ -48,7 +48,9 @@ The [decision log](design/DESIGN-STATUS.md#decision-log) also records that proje
 
 [D20](design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) settles the standard `Latest` and `Debounce` combination on a single call without other admission constraints. A new search supersedes the previous one at submission. [Debounce submission separately](libraries/STANDARD.md#delayed-acceptance) to keep previous results eligible until the next search is submitted.
 
-At the time of writing, the following were still provisional: the policy notation and general composition rules, the identity model behind `PER`, the meaning of `DEFINE`, leading versus trailing `WHEN`, outcome forms such as `ON FAILURE`, the proposed uses of [`WITHIN`](GLOSSARY.md#within) and [`OVER`](GLOSSARY.md#over), and the lexical rules. Check the design status at your selected revision rather than relying on this list.
+Follow the [call and payload conventions](design/proposals/call-notation.md). A declaration names inputs with `TAKES`. A call always has parentheses. Read `WITH Debounce USING 300ms` as configuration of the attached policy.
+
+The following remain provisional in this draft: general policy composition, the identity model behind `PER`, the meaning of `DEFINE`, leading versus trailing `WHEN`, outcome forms such as `ON FAILURE`, the proposed uses of [`WITHIN`](GLOSSARY.md#within) and [`OVER`](GLOSSARY.md#over), and the lexical rules. Check the design status at your selected revision rather than relying on this list.
 
 Write host artifacts so that they survive a change in a provisional area. When a policy carries the behaviour that matters, also state that behaviour as a `GUARANTEE`, as the [README example](README.md#a-taste-of-hlpc) does for supersession during debounce. A reader can then rely on the guarantee even if the policy notation changes.
 
@@ -67,7 +69,7 @@ Write in the reader's vocabulary. Use `REQUIRE` for prerequisites, `GUARANTEE` f
 
 ### Example pre-review
 
-**Proposed · HLPC v0.2.2**
+**Proposed · HLPC v0.2.3**
 
 An older search can replace the results for what the reader just typed. The proposed change takes effect at the keystroke, even while the next search is waiting to start.
 
@@ -119,27 +121,28 @@ The [Undo archive sketch](examples/undo-archive.hlpc) shows a feature midway thr
 Suppose a map needs to display an address for a location. Start with the purpose of the lookup.
 
 ```hlpc
-ASYNC READ reverse-geocode(location)
+ASYNC READ reverse-geocode TAKES location
     RETURN a human-readable address
 ```
 
 If the interface must distinguish a missing address from a service outage, name the outcomes. This proposal also introduces a five-second timeout.
 
 ```hlpc
-ASYNC READ reverse-geocode(location)
+ASYNC READ reverse-geocode TAKES location
     REQUIRE valid geographic coordinates
-    RETURNS found(address), not-found, unavailable
-    WITH Timeout(5s)
+    RETURNS found CARRIES address OR not-found OR unavailable
+    WITH Timeout USING 5s
 ```
 
 If retries and disclosure matter, describe the external call. This sketch places the timeout on the provider call.
 
 ```hlpc
-ASYNC READ reverse-geocode(location)
+ASYNC READ reverse-geocode TAKES location
     REQUIRE valid geographic coordinates
     LET response = AWAIT geo-api.resolve(location)
-        WITH Timeout(5s)
-        WITH Retry(transient-network-failure, up to 2 retries)
+        WITH Timeout USING 5s
+        WITH Retry
+    GUARANTEE only transient network failures permit a retry, with at most 2 retries
     RETURN normalize-response(response)
     GUARANTEE only the requested location is disclosed
 ```
@@ -153,7 +156,7 @@ A common risk when implementing from HLPC is reading more into a construct than 
 | Text | Means | Does not by itself mean |
 |---|---|---|
 | `ASYNC` | Completion can be observed separately from initiation. | Effects, a worker, parallelism or a yield. |
-| `START x` | Requests that the work begin, without waiting for its outcome. An attached policy may delay or reject it. | That `x` begins at once, finishes, succeeds or runs alone. |
+| `START x()` | Requests that the work begin, without waiting for its outcome. An attached policy may delay or reject it. | That `x` begins at once, finishes, succeeds or runs alone. |
 | `CANCEL` | Ordinary continuation and publication of the work stop within the stated scope. | Physical termination, rollback, a revoked request or a refund. |
 | `ATOMIC` | Observers in the boundary see the before or after state, never a partial one. | Rollback, durability or a distributed transaction. |
 | `REQUIRE` | A prerequisite. | How a violation is handled. |
@@ -181,10 +184,10 @@ show-build-status(attempt)
 
 Assume the build is accepted and window preparation succeeds. Even if the build finishes from cache before the window opens, the wait is satisfied. The status can show failure or cancellation too. To display the artifact itself, specify how long it remains available.
 
-Use an event when independent observers should react. The build service can `EMIT build-finished(id)` when it records the outcome. A notification component could have this handler active from the start of the session.
+Use an event when independent observers should react. The build service can `EMIT build-finished SENDS id` when it records the outcome. A notification component could have this handler active from the start of the session.
 
 ```hlpc
-WHEN build-finished(id)
+WHEN build-finished RECEIVES id
     notify-user(id)
 ```
 
@@ -199,7 +202,7 @@ Consider this **conflicting sketch** with the audience inside the scoreboard bou
 ```hlpc
 ATOMIC WITHIN scoreboard
     SET blue = blue + 1
-    EMIT total-announced(red + blue)
+    EMIT total-announced SENDS red + blue
     SET red = red - 1
 ```
 

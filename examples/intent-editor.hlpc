@@ -1,6 +1,6 @@
-# HLPC v0.2.2
+# HLPC v0.2.3
 # Working architecture: parser and semantic editor with AI review and saving.
-MODULE intent-editor(document-id, initial-document)
+MODULE intent-editor TAKES document-id, initial-document
 LIFETIME editor-session
 EXTERNAL storage
 EXTERNAL review-service
@@ -16,11 +16,11 @@ DERIVE dirty = revision != saved-revision
 DERIVE current-analysis = analysis IF analysis exists AND analysis.revision is revision OTHERWISE none
 DERIVE can-save = dirty AND save-status is not conflict
 
-SYNC COMPUTE tokenize(text)
+SYNC COMPUTE tokenize TAKES text
     RETURN lexical tokens preserving source ranges
-SYNC COMPUTE parse(tokens)
+SYNC COMPUTE parse TAKES tokens
     RETURN fault-tolerant indentation-based statement tree
-ASYNC COMPUTE analyze(snapshot)
+ASYNC COMPUTE analyze TAKES snapshot
     LET tree = parse(tokenize(snapshot.text))
     resolve symbols and classify highlights and diagnostics
     RETURN analysis tagged with snapshot.revision
@@ -29,24 +29,26 @@ ASYNC COMPUTE analyze(snapshot)
     FORBID treating unrecognized prose as a syntax error
 
 SYNC READ capture-snapshot
-    RETURN atomic snapshot(text, revision)
-SYNC ACTION replace-text(new-text)
+    RETURN an atomic snapshot of (text, revision)
+SYNC ACTION replace-text TAKES new-text
     ATOMIC WITHIN editor-session
         SET text = new-text
         SET revision = revision + 1
         SET suggestions = []
         SET review-status = idle
 
-ASYNC ACTION persist(snapshot, expected-version)
+ASYNC ACTION persist TAKES snapshot, expected-version
     RETURN AWAIT storage.write(document-id, snapshot.text, expected-version)
-        WITH Retry(transient-failure, same logical write identity)
+        WITH Retry
+    GUARANTEE retries are limited to transient failures and preserve the logical write identity
     GUARANTEE version check and write are one atomic storage operation
-    RETURNS saved(new-version), conflict, unavailable, unknown
+    RETURNS saved CARRIES new-version OR conflict OR unavailable OR unknown
 
-ASYNC ACTION request-review(snapshot)
+ASYNC ACTION request-review TAKES snapshot
     REQUIRE user consent to transmit document
     RETURN stream of suggestions from review-service
-        WITH Timeout(30s without emissions)
+        WITH Timeout USING 30s
+    GUARANTEE the timeout starts when the stream is requested and restarts after each emission
 
 Input editor
     DERIVE content = text
@@ -56,25 +58,25 @@ Button save-button
 Button review-button
     DERIVE enabled = text is not empty AND current-analysis exists
 
-WHEN editor.edited WITH new-text
+WHEN editor.edited RECEIVES new-text
     replace-text(new-text)
 WHEN editor-session begins OR revision CHANGES
     CANCEL review-document
     START refresh-analysis(capture-snapshot())
         WITH Latest
-        WITH Debounce(150ms)
+        WITH Debounce USING 150ms
         PER editor-session
 WHEN review-button.clicked
     START review-document(capture-snapshot()) WITH Latest PER editor-session
 WHEN save-button.clicked IF can-save
-    START save-document WITH Queue PER editor-session
+    START save-document() WITH Queue PER editor-session
 EVERY 10s WHILE can-save
-    START save-document WITH Queue PER editor-session
+    START save-document() WITH Queue PER editor-session
 
-ASYNC ACTION refresh-analysis(snapshot)
+ASYNC ACTION refresh-analysis TAKES snapshot
     LET result = AWAIT analyze(snapshot)
     SET analysis = result IF result.revision is revision
-ASYNC ACTION review-document(snapshot)
+ASYNC ACTION review-document TAKES snapshot
     SET suggestions = []
     SET review-status = pending
     obtain consent before transmitting the snapshot
@@ -92,7 +94,7 @@ ASYNC ACTION save-document
     LET snapshot = capture-snapshot()
     SET save-status = pending
     MATCH AWAIT persist(snapshot, remote-version)
-        saved(version):
+        saved BINDS version:
             ATOMIC WITHIN editor-session
                 SET saved-revision = snapshot.revision
                 SET remote-version = version

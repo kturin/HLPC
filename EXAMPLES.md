@@ -1,6 +1,6 @@
 # Example corpus
 
-Each file expresses a separate intent. The examples range from sketches to detailed algorithms and safeguards. Where policies appear, they use the draft's provisional PascalCase notation.
+Each file expresses a separate intent. The examples range from sketches to detailed algorithms and safeguards. See [call notation](design/proposals/call-notation.md) for declarations, invocations and payloads.
 
 ## Software
 
@@ -63,12 +63,12 @@ The [standard combination](libraries/STANDARD.md#when-does-a-new-search-supersed
 
 ## Consistency checklist
 
-Run through this list whenever an example, the specification or the extensions change. Run `python tools/check_examples.py` for vocabulary, naming, effect and policy checks, version labels, agreement between the specification and glossary and links. Review the remaining questions by hand, especially whether each guarantee follows from the sketch.
+Run through this list whenever an example, the specification or the extensions change. Run `python tools/check_examples.py` for vocabulary, notation, naming, effect and policy checks, version labels, agreement between the specification and glossary and links. Review the remaining questions by hand, especially whether each guarantee follows from the sketch.
 
 1. Each language keyword or phrase (excluding acronyms in contextual prose) is a kernel construct or a connector in [SPECIFICATION.md](SPECIFICATION.md), or has a [documented working assumption pending an author decision](GLOSSARY.md#words-used-in-the-corpus-but-not-yet-in-the-specifications-lists).
 2. No removed construct is used. Check [design status](design/DESIGN-STATUS.md) for accepted decisions and open proposals.
 3. Every PascalCase name is defined locally, described in the [extension guide](EXTENSION-GUIDE.md) or a [library](libraries/README.md), or clear from its domain context. Spell out any behaviour that affects a guarantee.
-4. Every operation that is called is declared in the example, or is clearly an external or ordinary operation whose meaning is obvious from its name.
+4. Reserve `name(...)` for calls, including `name()`. Check [parameter, payload and pattern roles](design/proposals/call-notation.md) in both code and inline text. Every operation that is called is declared in the example, or is clearly an external or ordinary operation whose meaning is obvious from its name.
 5. The causal chain is complete with respect to the example's purpose: follow each trigger to its observable outcome and distinguish public entry points from accidentally unused operations.
 6. Each operation's effect contract matches its body: a `COMPUTE` does not read mutable state or cause effects, and a `READ` does not cause relevant effects.
 7. Every policy (`WITH ...`) states or implies its scope (`PER ...`) where more than one trigger site could share it.
