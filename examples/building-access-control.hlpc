@@ -72,20 +72,28 @@ WHEN badge-presented(badge)
 ASYNC ACTION admit(badge)
     LET entry = AWAIT ask-authority(badge)
         OTHERWISE cached-entry(badge)    # on timeout or transport failure
+    STATE outcome = none
     ATOMIC WITHIN door-controller
         LET moment = current time
-        STOP IF a local revocation exists for badge
-        LET outcome = decide(badge, entry, mode, moment)
-        append (badge, outcome, source of entry, moment) to audit-outbox
-        IF outcome is grant
-            lock.release()
-            START relock-after-use() WITH Latest PER door
+        IF no local revocation exists for badge
+            SET outcome = decide(badge, entry, mode, moment)
+            append (badge, outcome, source of entry, moment) to audit-outbox
+            IF outcome is grant
+                lock.release()
+                START relock-after-use() WITH Latest PER door
+    STOP IF outcome is none    # local revocation prevented a decision
     EMIT access-decided(badge, outcome)
     IF outcome is not grant
         lock.indicate(denied)
 
 # The ATOMIC block reads mode after the wait, so a lockdown during the wait still applies.
 REQUIRE revocation and mode changes are serialized with the admission decision and release
+# The controller boundary covers the audit reader, lock monitor and relock task.
+# A physical release is observable immediately and cannot be rolled back.
+REQUIRE a physical release cannot expose a grant before its audit entry is recorded
+REQUIRE the relock task and controller handlers cannot act on a partial decision
+UNRESOLVED how to coordinate physical release and relock acceptance if a sensor
+    reports an opening before the controller completes the transition
 # Cancelling a pending admission cannot undo an earlier physical release.
 
 ASYNC ACTION relock-after-use

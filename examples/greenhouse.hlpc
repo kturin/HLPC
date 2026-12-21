@@ -126,6 +126,12 @@ ASYNC ACTION irrigate(zone)
 
 # ---- Outcome model: the terminal state of one irrigation run. ----
 
+# Each accepted run has its own identity and zone, even across repeated scans.
+# An attempt ignored by First has no run to observe.
+ASSUME the following handlers and the water-accountability monitor are active
+    for each accepted run from acceptance through completion
+ASSUME the matching handler and the monitor each observe that completion once
+
 WHEN irrigation-run FINISHES WITH success
     record completion without assuming the target was reached
 WHEN irrigation-run FINISHES WITH failure
@@ -213,6 +219,8 @@ UNRESOLVED whether a sustained sensor fault escalates to a manual-irrigation ale
 
 # ---- Observation and stress tests ----
 
+# This is a test of cleanup timing. The pump reuse requirement alone
+# leaves open whether the record is already visible at completion.
 Monitor water-accountability
     WHEN irrigation-run FINISHES WITH success OR failure OR cancelled
         expect: the applied volume for the run is recorded against the zone daily total

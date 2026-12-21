@@ -10,6 +10,8 @@ invalidates ordinary future work and leaves cleanup rights open. The
 greenhouse makes a useful test because a single run can cancel itself,
 leave an irreversible effect and owe an update to shared state.
 
+The example keeps its completion monitor active from acceptance. [D21](../DESIGN-STATUS.md#d21--waiting-for-identified-work) lets a late waiter learn that a run was cancelled. A late check of the daily total cannot establish what the monitor saw at completion. The timing of cleanup remains the question here.
+
 ## Follow one run
 
 Suppose the tomato row has received 3 litres today. Run R delivers another

@@ -1,10 +1,10 @@
 # What can the next observer see?
 
-**Partially resolved in v0.2.2.** [D21](../DESIGN-STATUS.md#d21--waiting-for-identified-work) settles waiting for identified work. The other questions remain open. Each example makes a local promise. The questions below ask which promises a reader should be able to infer from HLPC alone. The examples can be reviewed independently.
+**Partially resolved in v0.2.2.** [D21](../DESIGN-STATUS.md#d21--waiting-for-identified-work) settles waiting for identified work. [D22](../DESIGN-STATUS.md#d22--atomic-observations-and-effects) settles atomic observations. The remaining examples explore local contracts. Each example makes a local promise. The questions below ask which promises a reader should be able to infer from HLPC alone. The examples can be reviewed independently.
 
 ## Instant build
 
-A build finishes from cache while its results tab is opening. The tab now wants to know whether it can proceed.
+A build finishes from cache while its results tab is opening. The tab now wants to know whether it can proceed. In this sketch suppose A terminates with failure, the service records that failure and publishes an event, then B succeeds.
 
 ```hlpc
 START build(source) AS attempt
@@ -23,23 +23,23 @@ AWAIT attempt FINISHES
 
 **Accepted in D21.** A wait cannot miss completion even if the invocation finishes while the wait is being established. The continuation may run later. This covers [cancellation before the body runs](../DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) as well as success and failure. A handler activated after completion receives no replay.
 
-The alternative treats completion as a future occurrence. That keeps event-style waiting uniform but requires even a caller holding the exact invocation to arrange observation before starting work or keep a separate record. Try a build that never suspends. Registering immediately after `START` can already be too late.
+The rejected alternative treated completion as a future occurrence. That would keep event-style waiting uniform but require even a caller holding the exact invocation to arrange observation before starting work or keep a separate record. Try a build that never suspends. Registering immediately after `START` can already be too late.
 
 **What authors can write today.** Directly await the operation if the caller starts it and needs its result. For a separate tab, [instant build](../../examples/instant-build.hlpc) stores an immutable outcome by fresh request ID for the session. A local guarantee covers insertion during the wait. Abandonment ends the session's interest in that result. The builder may still finish physically, and its late artifact cannot replace the recorded outcome.
 
-A valid invocation reference preserves the fact of completion and its classification. The example goes further by retaining the artifact or failure details. Try expiring a successful build's artifact while retaining the invocation. The editor can still report success. Reference expiry and general handler activation remain open.
+In the example file, the wrapper can finish successfully after recording a failure value returned by the builder. The tab reads that value from history. Likewise, a local `abandoned` entry does not imply cancellation of the invocation. The event reports settlement of a request in the session.
+
+A valid invocation reference preserves the fact of completion and its classification. The example goes further by retaining the artifact or failure details. In a variant with shorter result retention, let the artifact expire while the invocation remains identifiable. The editor can still report success. Reference expiry and general handler activation remain open.
 
 ## Live scoreboard
 
-[Transfer a point](../../examples/live-scoreboard.hlpc) from red to blue. The score changes from (4,3) to (3,4). If a speaker announces 6 and then 7, a perfectly stable screen cannot undo what the audience heard.
+[Transfer a point](../../examples/live-scoreboard.hlpc) from red to blue. The score changes from (4,3) to (3,4). If a speaker announces 8 and then 7, a perfectly stable screen cannot undo what the audience heard.
 
-[Atomicity](../../SPECIFICATION.md#7-atomicity-and-state-transitions) already rules out observing a partial transition inside the named boundary. [Change handlers](../../SPECIFICATION.md#51-pull-and-push) react to distinct transitions. The question is whether a reaction to a derived value inside that boundary can make an intermediate calculation observable.
+**Accepted in D22.** [Atomicity](../../SPECIFICATION.md#7-atomicity-and-state-transitions) protects the display and the reactive handlers in the scoreboard boundary. The inner credit brings the temporary total to 8. The outer correction starts and ends at 7. Neither `total CHANGES` nor `milestone-reached BECOMES true` can trigger a reaction to the credit. The later bonus really does reach 8. The example separately requires ordered announcements and no initial delivery.
 
-**Suggested clarification.** For an observer inside the boundary, compare the derived value immediately before and after the atomic transition using the applicable equality rule. An unchanged value produces no `CHANGES` reaction. The implementation may recalculate whenever convenient. This example additionally requires ordered delivery and no initial announcement.
+Try the credit and debit as separate completed edits. Now 8 and 7 are real totals. A slow display may skip a frame, but the example requires both announcements. Conversely, reading red before the transfer and blue afterwards can manufacture 8 without any completed total of 8. The example requires a coherent read per frame.
 
-Try the correction as separate committed edits. Now 6 and 7 are real totals. Suppressing every change until the next screen refresh would hide both. Conversely, reading red before the transfer and blue afterwards can manufacture 8 without any committed total of 8. The example requires a coherent read per frame and lets the display skip frames. A later bonus really does warrant announcing 8.
-
-This clarification concerns implicit reactions. It leaves explicit `EMIT`, reentrant handlers and observers outside the boundary for separate review.
+[Check explicit effects](../../USAGE.md#reviewing-an-atomic-transition) for the same leak. An event or a loudspeaker call carrying the temporary total can compromise the guarantee. General handler reentrancy and how `WITHIN` resolves a boundary name remain open.
 
 ## Waveform preview
 

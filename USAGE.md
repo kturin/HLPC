@@ -48,7 +48,7 @@ The [decision log](design/DESIGN-STATUS.md#decision-log) also records that proje
 
 [D20](design/DESIGN-STATUS.md#d20--early-acceptance-for-latest-with-debounce) settles the standard `Latest` and `Debounce` combination on a single call without other admission constraints. A new search supersedes the previous one at submission. [Debounce submission separately](libraries/STANDARD.md#delayed-acceptance) to keep previous results eligible until the next search is submitted.
 
-At the time of writing, the following were still provisional: the policy notation and general composition rules, the identity model behind `PER`, the meaning of `DEFINE`, leading versus trailing `WHEN`, outcome forms such as `ON FAILURE`, the words `WITHIN` and `OVER`, and the lexical rules. Check the design status at your selected revision rather than relying on this list.
+At the time of writing, the following were still provisional: the policy notation and general composition rules, the identity model behind `PER`, the meaning of `DEFINE`, leading versus trailing `WHEN`, outcome forms such as `ON FAILURE`, the proposed uses of [`WITHIN`](GLOSSARY.md#within) and [`OVER`](GLOSSARY.md#over), and the lexical rules. Check the design status at your selected revision rather than relying on this list.
 
 Write host artifacts so that they survive a change in a provisional area. When a policy carries the behaviour that matters, also state that behaviour as a `GUARANTEE`, as the [README example](README.md#a-taste-of-hlpc) does for supersession during debounce. A reader can then rely on the guarantee even if the policy notation changes.
 
@@ -79,7 +79,7 @@ WHEN query CHANGES
 WHEN a search returns for this box
     ATOMIC
         IF its revision matches the current query revision
-            display its matches
+            update the search box's displayed matches as part of this transition
 GUARANTEE only the current query revision may publish matches
 ASSUME each search carries the revision captured at input change
 UNSPECIFIED whether obsolete network requests are cancelled
@@ -188,7 +188,24 @@ WHEN build-finished(id)
     notify-user(id)
 ```
 
-A tab opened later can consult [build history](examples/instant-build.hlpc). Waiting for the next event could pick up a different build. Authors can combine both approaches, for example by waiting in the editor and notifying other components independently.
+A tab opened later with only a request ID can consult [build history](examples/instant-build.hlpc). Waiting for the next event could pick up a different build. Authors can combine both approaches, for example by waiting in the editor and notifying other components independently.
+
+## Reviewing an atomic transition
+
+Identify the observers the author wants to protect. Include handlers that react through derived values. In the [scoreboard](examples/live-scoreboard.hlpc), crediting blue before debiting red temporarily raises the total from 7 to 8. A handler that celebrates reaching 8 must stay silent until a real bonus raises the completed total.
+
+Consider this **conflicting sketch** with the audience inside the scoreboard boundary.
+
+```hlpc
+ATOMIC WITHIN scoreboard
+    SET blue = blue + 1
+    EMIT total-announced(red + blue)
+    SET red = red - 1
+```
+
+If the event carries 8 to the audience, delaying delivery still announces a score that never stood. Calling a loudspeaker service with the same value has the same problem. Flag the observation that breaks the promise. A private calculation used only to finish the correction is harmless.
+
+For an announcement about the completed correction, capture the final scores as an immutable pair inside the block and publish that pair afterwards. Reading live scores later could pick up a subsequent bonus. An interruption could still prevent publication. If the update and notification must succeed together, state that additional contract. Splitting the score edits into separate atomic blocks makes the temporary score a real, observable state.
 
 ## Reviewing intent
 

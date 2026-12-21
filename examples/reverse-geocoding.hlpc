@@ -39,9 +39,13 @@ WHEN retry.clicked IF retry.enabled
         PER map-session
 
 ASYNC ACTION resolve(requested-location, requested-revision)
+    STOP IF NOT valid(requested-location)
+    STATE lookup-needed = false
     ATOMIC WITHIN map-session
-        STOP IF requested-revision != revision OR NOT valid(requested-location)
-        SET lookup-status = pending
+        IF requested-revision = revision
+            SET lookup-status = pending
+            SET lookup-needed = true
+    STOP IF NOT lookup-needed
     LET outcome = AWAIT reverse-geocode(requested-location)
     ATOMIC WITHIN map-session
         STOP IF requested-revision != revision

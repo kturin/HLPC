@@ -61,7 +61,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `CANCEL` | Invalidates logical work within a stated scope. Does not undo external effects. |
 | `FINISHES` | Marks success, failure or cancellation of accepted work, even cancellation before the body starts. [A late wait is satisfied immediately](SPECIFICATION.md#62-temporal-dependencies). A newly active handler gets no replay. |
 | `FINALLY` | Defines cleanup that runs on termination. |
-| `ATOMIC` | Makes a transition indivisible to observers within a stated boundary. Not rollback. |
+| `ATOMIC` | Makes a transition indivisible to covered observers, including reactions through derived values. [Nested blocks preserve outer guarantees](SPECIFICATION.md#7-atomicity-and-state-transitions). |
 
 ### Control flow
 
@@ -163,9 +163,25 @@ The [UI](libraries/UI.md) and [SQL](libraries/SQL.md) libraries propose these do
 
 ## Words used in the corpus but not yet in the specification's lists
 
-These appear in examples or other documents but are not in the kernel table or the connector list of SPECIFICATION.md section 2.1. Their status needs a decision.
+The following readings explain current examples. Each entry marks the author decision still pending. Neither word belongs to the [kernel or working connector list](SPECIFICATION.md#2-candidate-semantic-kernel).
 
-| Word | Where it appears | Note |
-|---|---|---|
-| `WITHIN` | `ATOMIC WITHIN`, `DurableTransaction WITHIN` | EXTENSION-GUIDE.md calls it working notation. |
-| `OVER` | `PREFER ... OVER ...` in SPECIFICATION.md section 8 and preferences in the greenhouse and door examples | Proposed comparison connector for preferences. |
+### WITHIN
+
+**Pending author decision.** Should `WITHIN` be a shared connector? Must its target be a declared name, or may the reader infer the boundary from a description? How does the author specify who or what belongs to it?
+
+**Working assumption.** Read the phrase after the word as the boundary for the preceding construct. The construct supplies the promise.
+
+- In `ATOMIC WITHIN scoreboard`, the [quiz](examples/live-scoreboard.hlpc) includes the display and reactive handlers. They cannot observe a partial correction, even when an inner block finishes. [D22](design/DESIGN-STATUS.md#d22--atomic-observations-and-effects) settles the protection once the observers are known. It leaves the method of identifying them open.
+- In `DurableTransaction WITHIN checkout-storage`, the [checkout](examples/payment-checkout.hlpc) groups order, reservation and outbox changes under the [project transaction contract](EXTENSION-GUIDE.md#3-persistence-repeatability-and-transactions). The extension supplies durability and serialization of declared conflicts. Naming the boundary alone gives no such guarantees and cannot reverse a payment provider's actions.
+
+Where membership matters, name the affected observers or resources explicitly. Compare `PER folder`, which groups competing export jobs, with `ATOMIC WITHIN folder`, which describes what folder observers may see during settlement.
+
+### OVER
+
+**Pending author decision.** Should `OVER` be a comparison connector in a preference, or should the comparison remain ordinary prose? How should a reader handle competing preferences if their relative priority matters?
+
+**Working assumption.** In `PREFER first-choice OVER alternative`, favour the first choice when both are available and compatible with mandatory constraints. The alternative remains permitted. The comparison supplies no ranking for other choices, numerical weight or rule for breaking ties.
+
+The [door controller](examples/building-access-control.hlpc) favours a fresh answer over cached rules. Its fallback can use an eligible cached entry when the authority times out. A known revocation still prevents a grant. The [greenhouse](examples/greenhouse.hlpc) favours suitable outside air over running the heater. That preference alone imposes no duty to heat.
+
+Context matters. In the [draft recovery brief](USAGE.md#from-vibe-to-a-proposal), `START OVER sounds scary` is informal text about a label. It expresses no preference comparison.

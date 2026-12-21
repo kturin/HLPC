@@ -13,7 +13,7 @@ In [queued exports](../../examples/queued-exports.hlpc), a report desk accepts A
 | An entire export, including the wait and its retry | B waits for A to publish and finish. | A |
 | Individual attempts, with A's retry submitted only after its delay | B can start at 100 ms and publish at 150 ms. | B if it takes that opportunity |
 
-Both schedules can keep renderer calls from overlapping. Counting simultaneous calls would miss the difference. Inspect the folder or the order of `delivered` events instead.
+Both schedules can keep renderer calls from overlapping. Counting simultaneous calls would miss the difference. Inspect the folder or the publication order of `delivered` events. The desk explicitly includes publication in settlement. [Atomicity alone](../../SPECIFICATION.md#7-atomicity-and-state-transitions) gives no guarantee that a subscriber processes events in that order.
 
 The example chooses the first row. Its outer `Queue` sees one invocation per job. The inner `Retry` sees one rendering attempt at a time. A busy response can trigger another render without repeating the append. A second folder has its own queue.
 

@@ -43,8 +43,8 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 
 | Priority | Question | Suggested experiment |
 |---|---|---|
-| High | Explicit boundaries of informal text, identifiers, contextual connectors, and multiline expressions | Test the [proposed prose boundaries](proposals/informal-text.md) on a mixed-formality document and compare human and agent interpretations. |
-| High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Try reverse geocoding with rapid changes. Check whether [a score correction](proposals/observation-boundaries.md#live-scoreboard) can trigger a derived announcement. |
+| High | Explicit boundaries of informal text, identifiers, contextual connectors, and multiline expressions | Test [prose boundaries](proposals/informal-text.md). Decide whether [`WITHIN`](../GLOSSARY.md#within) needs a declared boundary and whether [`OVER`](../GLOSSARY.md#over) belongs in preference syntax. |
+| High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Try reverse geocoding with rapid changes. Try separate [score updates](proposals/observation-boundaries.md#live-scoreboard) with a slow listener. Which notifications must arrive? |
 | High | Policy composition beyond D20, shared scope, timeout and retry | [Compare First with Debounce and Queue with Retry](proposals/policy-composition.md). Check which work occupies a place while it waits. |
 | High | Extension bootstrapping: `DEFINE` categories, contexts, binding, resolution, versioning | Test the [bootstrapping proposal](proposals/define-bootstrapping.md) by defining Button, Transaction, Monitor, Scenario and one policy without special syntax. |
 | High | Effect boundaries and outcome model: hidden reads, local mutation, failure, cancellation, incidental external effects | Contrast pure analysis and snapshot reads. Test [cleanup before completion](proposals/cancellation.md) and [an interrupted checkout](proposals/unresolved-submissions.md). |
@@ -157,6 +157,17 @@ Decisions D01 to D14 above predate this log.
 - **Decision:** `AWAIT attempt FINISHES` is immediately satisfied if the identified invocation has finished and cannot miss completion during registration. Completion and its classification as success, failure or cancellation remain observable while the invocation is valid and identifiable. Retaining payloads requires a separate contract. `WHEN attempt FINISHES` observes completion during the handler's active lifetime without replay.
 - **Reasoning:** A fast operation can finish before the next instruction. Authors may start independent work and join it later or use event-driven coordination. An already completed dependency permits progress without repeating earlier notifications.
 - **Affects:** [Temporal dependencies](../SPECIFICATION.md#62-temporal-dependencies), [usage](../USAGE.md#waiting-and-notification), glossary and [instant build](../examples/instant-build.hlpc). Reference lifetime and general handler activation rules remain open.
+- **Decided by:** The author.
+
+### D22 — Atomic observations and effects
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Question:** Can a correction that preserves a score total trigger an announcement of a temporary total?
+- **Options considered:** Protect only direct reads, include reactive observers, prescribe deferred calculation or leave protection to local contracts. For explicit effects, flag every `EMIT`, check observable conflicts or ban external effects.
+- **Decision:** Under D10, covered observers see a single transition. `CHANGES` and `BECOMES` compare its endpoints through all derived relationships. Inner blocks preserve every enclosing guarantee. Flag any effect that could compromise indivisibility, including events and calls to other operations. Delivery across distinct transitions remains a separate contract.
+- **Reasoning:** A speaker can reveal an intermediate total even when the display stays correct. Observability determines the conflict. Internal calculations remain free to serve reads inside the block.
+- **Affects:** [Atomicity](../SPECIFICATION.md#7-atomicity-and-state-transitions), glossary, [review guidance](../USAGE.md#reviewing-an-atomic-transition) and [scoreboard](../examples/live-scoreboard.hlpc). General resolution of boundary names remains open.
 - **Decided by:** The author.
 
 ## Change discipline

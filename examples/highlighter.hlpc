@@ -72,13 +72,15 @@ ASYNC ACTION refresh(snapshot)
     ATOMIC WITHIN document-session
         STOP IF document is closed OR snapshot.revision != document.revision
         SET document-analysis = result
-        publish-highlights(result.highlights)
-        publish-diagnostics(result.diagnostics)
+        publish highlights and diagnostics from that same result together
 
 WHEN document closes
     CANCEL refresh for document
     release document analysis
 
+# The document view observes the whole update, including both decorations.
+REQUIRE serialize the revision check and publication with document edits and closure
+GUARANTEE the view cannot see new highlights paired with old diagnostics or vice versa
 GUARANTEE incomplete statements remain highlightable
 GUARANTEE stale results cannot publish
 FORBID treating unknown natural-language words as syntax errors

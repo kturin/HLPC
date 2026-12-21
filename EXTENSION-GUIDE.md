@@ -82,7 +82,7 @@ DurableTransaction WITHIN checkout-storage
     record-payment-attempt(order)
 ```
 
-The [checkout example](examples/payment-checkout.hlpc) uses this contract. The [SQL library’s Transaction](libraries/SQL.md#transaction) specifies rollback and leaves isolation open. Other transaction abstractions may choose different ones. `ATOMIC` is concerned with observation of a transition, whereas failure atomicity, conflict isolation, durability and compensation are separately expressible. A transaction cannot undo arbitrary external side effects just by enclosing them. The exact semantics of a block extension and `WITHIN` are working notation.
+The [checkout example](examples/payment-checkout.hlpc) uses this contract. The [SQL library’s Transaction](libraries/SQL.md#transaction) specifies rollback and leaves isolation open. Other transaction abstractions may choose different ones. `ATOMIC` is concerned with observation of a transition, whereas failure atomicity, conflict isolation, durability and compensation are separately expressible. A transaction cannot undo arbitrary external side effects just by enclosing them. The block syntax and [how `WITHIN` identifies a boundary](GLOSSARY.md#within) remain provisional.
 
 ## 4. Attach a policy to an invocation
 

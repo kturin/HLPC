@@ -39,6 +39,13 @@ ASYNC ACTION render-attempt(job, snapshot)
     RETURN AWAIT renderer.render(job, attempt, snapshot)
 
 # The desk decides completion and cancellation in one order per folder.
+# The folder boundary includes readers, event handlers and the next queued job.
+REQUIRE settlement and cancellation decisions for a folder are serialized
+GUARANTEE on success the document, settled state and delivered event become visible together
+GUARANTEE on failure the settled state and failed event become visible together
+GUARANTEE the next job in this folder cannot start before the preceding job's
+    settlement and event publication or its cancellation and release of its place
+# A subscriber may process a published event later. No replay is assumed.
 ASYNC ACTION export(folder, job, snapshot)
     LET outcome = AWAIT render-attempt(job, snapshot)
         WITH Retry

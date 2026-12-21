@@ -6,6 +6,7 @@ EXTERNAL builder
 STATE outcomes = empty map
 EVENT build-requested(id, source)
 EVENT stop-waiting(id)
+# This event reports the session's decision, which may precede physical completion.
 EVENT build-finished(id)
 
 ASSUME each request has a fresh id and an immutable source snapshot
@@ -16,9 +17,10 @@ ASSUME stop requests name an already requested build
 ASSUME the session stays open and ready continuations eventually run
 
 WHEN build-requested(id, source)
-    START build(id, source)
+    START build(id, source) AS attempt
 
 ASYNC ACTION build(id, source)
+    # A returned failure value is data. The wrapper can still finish successfully.
     LET outcome = AWAIT builder.run(source)
     settle(id, outcome)
 
@@ -42,14 +44,14 @@ GUARANTEE only the first settlement of an id emits build-finished for that id
 UNSPECIFIED notification delivery to tabs that were closed
 
 Scenario late-wait-on-invocation
-    given: the editor holds a valid reference to an accepted build invocation
+    given: the editor holds a valid reference to the accepted attempt for A
     steps: the build succeeds while the editor awaits window preparation
-        the editor then awaits that invocation's completion
+        the editor then uses AWAIT attempt FINISHES
     expect: the wait is already satisfied and the editor can observe success
         a completion handler first activated after success receives no replay
 
 Scenario already-finished
-    given: build A failed and emitted its notification before the tab opened
+    given: the session stored a failure value for A and emitted its notification before the tab opened
     steps: the tab asks for A, then build B succeeds
     expect: the tab can obtain A's failure without waiting for B or seeing B's artifact
 

@@ -163,6 +163,8 @@ The inventory below describes the working kernel. Compound constructs appear und
 
 `AND`, `OR`, `NOT`, `ANY OF`, `ALL OF`, `NONE OF`, `FIRST OF`, `WHERE`, `AS`, `WITH`, `FROM`, `TO`, `ON`, `ONLY IF`, `UNLESS` are useful connectors, not separate fundamental behavioural concepts. Equality, membership and ranges may be expressed through familiar mathematical notation or readable prose. Connectors with natural-language overlap are contextual; a full grammar is not yet fixed. `ON FAILURE` is an illustrative outcome-handler form, with exact exceptional-outcome semantics open.
 
+The examples also use [`WITHIN`](GLOSSARY.md#within) to indicate a boundary and [`OVER`](GLOSSARY.md#over) to compare preferences. Their readings are working assumptions pending an author decision on connector status.
+
 ## 3. Boundaries, ownership and values
 
 ```hlpc
@@ -261,7 +263,7 @@ WHEN location CHANGES
     START resolve-address(location)
 ```
 
-`WHEN value CHANGES` observes a distinct transition; `WHEN condition BECOMES true` observes a false-to-true transition. Initial delivery, equality, event order, buffering and reentrancy are not implied. `FOR EACH value emitted by stream` is a working prose composition for stream consumption. Backpressure, replay, error and completion policies must be specified when relevant.
+`WHEN value CHANGES` observes a distinct transition; `WHEN condition BECOMES true` observes a false-to-true transition. For observers covered by an [atomic transition](#7-atomicity-and-state-transitions), compare its endpoints. Initial delivery, equality, event order, buffering and reentrancy are not implied. `FOR EACH value emitted by stream` is a working prose composition for stream consumption. Backpressure, replay, error and completion policies must be specified when relevant.
 
 ## 6. Temporal and concurrent behaviour
 
@@ -294,7 +296,7 @@ Working distinction: a leading `WHEN` establishes a handler active for its decla
 | `AWAIT ANY OF (...)` | Await at least one dependency; losing work is not implicitly cancelled. |
 | `AWAIT invocation FINISHES` | Wait for the identified accepted invocation to finish. Already finished work satisfies the wait immediately. |
 
-Under [D21](design/DESIGN-STATUS.md#d21--waiting-for-identified-work), a wait on an accepted invocation cannot miss completion, even if it happens while the wait is being established. Each waiter can observe the same completion. Immediate satisfaction removes the dependency. Scheduling determines when the continuation runs.
+Under [D21](design/DESIGN-STATUS.md#d21--waiting-for-identified-work), a wait on a valid reference to an accepted invocation cannot miss completion, even if it happens while the wait is being established. Each waiter can observe the same completion. Immediate satisfaction removes the dependency. Scheduling determines when the continuation runs.
 
 `AWAIT` constrains a continuation, not a physical thread. Blocking or nonblocking execution, fairness, time accuracy and cancellation propagation are independent promises. Race handling between registering an event wait and event delivery is not yet defined.
 
@@ -304,7 +306,7 @@ Under [D21](design/DESIGN-STATUS.md#d21--waiting-for-identified-work), a wait on
 
 `FINISHES` covers success, failure and cancellation of an accepted logical invocation. An accepted invocation can finish cancelled before its body starts. While the invocation remains valid and identifiable, observers can determine whether it finished and, if so, whether it succeeded, failed or was cancelled. Result values, error details and external resources have their own retention contracts. A successful build can remain identifiable after its artifact expires.
 
-`WHEN attempt FINISHES` reacts to completion during the handler's active lifetime. Activating a handler later does not replay completion. State when the handler becomes active if timing matters. In this example the handlers are assumed active by the time the upload can finish.
+`WHEN attempt FINISHES` reacts to completion during the handler's active lifetime. Activating a handler later does not replay completion. State when the handler becomes active if timing matters. This example assumes the handlers are active at acceptance and the result or error is available to the matching handler. Textual order alone gives no such assurance.
 
 ```hlpc
 START upload(file) AS upload-attempt
@@ -347,7 +349,13 @@ ATOMIC WITHIN editor-session
     SET revision = revision + 1
 ```
 
-`ATOMIC` means relevant observers cannot observe a partial transition within the stated boundary. It does not itself specify rollback, durability, distributed transactions or a particular isolation mechanism. State observers should see the before or after state, not the intermediate pair. Conflicting operations, failure outcomes and permitted observations require their own contracts when material. `Transaction` is a reusable extension, not a universal primitive.
+`ATOMIC` makes a transition indivisible to the observers covered by its boundary. These include reactive handlers. An inner atomic block cannot weaken any enclosing guarantee. An observer covered by the outer boundary cannot observe a partial transition when the inner block completes, even if the blocks name different boundaries.
+
+For each covered observer, `CHANGES` and `BECOMES` compare the values immediately before and after the atomic transition. This applies through the entire chain of `DERIVE` relationships. An intermediate value alone cannot trigger an observable reaction. Implementations may compute intermediate values or defer evaluation as long as they respect dependencies, including reads inside the block. Separate completed transitions remain distinct. Delivery, buffering and ordering require their own contracts.
+
+Flag a potential conflict when an observable effect could compromise that guarantee. Check what a covered observer could learn from `EMIT` or an ordinary operation such as sending a message. Even deferred delivery can expose an intermediate value captured earlier. Identify the effect and the observer, then clarify the contract if compatibility is uncertain. Atomicity alone neither forbids all effects nor automatically defers publication.
+
+Rollback, durability, distributed transactions and isolation mechanisms require separate commitments. Specify conflicting operations and failure outcomes when material. `Transaction` is a reusable extension. See [D22](design/DESIGN-STATUS.md#d22--atomic-observations-and-effects) and [reviewing effects](USAGE.md#reviewing-an-atomic-transition).
 
 ## 8. Contracts, intent and incomplete knowledge
 

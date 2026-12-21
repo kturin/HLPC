@@ -5,19 +5,23 @@ LIFETIME round
 STATE red = 4
 STATE blue = 3
 DERIVE total = red + blue
+DERIVE milestone-reached = total >= 8
 EVENT correction-requested
 EVENT bonus-requested
 EVENT total-announced(points)
+EVENT milestone-celebrated
 
 ASSUME commands are handled serially, once each in submission order
-ASSUME the display and announcement handler observe the same scoreboard boundary
+ASSUME the display and both reactive handlers observe the same scoreboard boundary
 ASSUME scores are integers compared by numeric value
 
 WHEN correction-requested
     ATOMIC WITHIN scoreboard
         STOP IF red = 0
+        # Finishing the inner credit cannot expose 8 through the outer correction.
+        ATOMIC WITHIN scoreboard
+            SET blue = blue + 1
         SET red = red - 1
-        SET blue = blue + 1
 
 WHEN bonus-requested
     ATOMIC WITHIN scoreboard
@@ -26,18 +30,23 @@ WHEN bonus-requested
 WHEN total CHANGES TO points
     EMIT total-announced(points)
 
-# Local requirements for this observer. Compare completed transitions.
+WHEN milestone-reached BECOMES true
+    EMIT milestone-celebrated
+
+# Delivery and frame requirements local to this scoreboard.
 GUARANTEE every displayed frame reads both scores from the same committed state
-GUARANTEE no announcement on initial subscription
+GUARANTEE no announcement or celebration on initial subscription
+GUARANTEE each completed crossing from below 8 to at least 8 triggers one celebration
 GUARANTEE each change of the committed total emits its new value once, in order
 FORBID announcing a total that exists only partway through a correction
 UNSPECIFIED when intermediate calculations take place and which committed frames are skipped
 
 Scenario silent-correction
-    given: the initial scores and an active announcement handler
+    given: the initial scores and both reactive handlers active
     steps: transfer a point to blue, then award a bonus
     expect: the committed scores go from (4,3) to (3,4) to (3,5)
-        and the only announcement is 8
+        the correction triggers neither an announcement nor a celebration
+        the bonus announces 8 and triggers one celebration
 
 # Replace the correction with separate committed updates. A listener can then
-# legitimately hear 6 followed by 7 even though the final scores are identical.
+# hear 8 followed by 7 and celebrate the crossing before the bonus.
