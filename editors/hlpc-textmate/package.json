@@ -2,7 +2,7 @@
   "name": "hlpc-language",
   "displayName": "HLPC",
   "description": "TextMate highlighting for HLPC intent descriptions.",
-  "version": "0.1.0",
+  "version": "0.1.5",
   "publisher": "hlpc-local",
   "license": "MIT",
   "files": [

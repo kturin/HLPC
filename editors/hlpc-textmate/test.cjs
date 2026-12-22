@@ -1,13 +1,13 @@
-// Run from the repository root with Node.js. See README.md for test dependencies.
+// Run from the repository root with Node.js. See ../README.md for test dependencies.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const tm = require('vscode-textmate');
 const onig = require('vscode-oniguruma');
-const manifest = require('./hlpc/package.json');
+const manifest = require('./package.json');
 const {scopeName, path: file} = manifest.contributes.grammars[0];
-const grammarFile = path.resolve(__dirname, 'hlpc', file);
-const root = path.dirname(__dirname);
+const grammarFile = path.resolve(__dirname, file);
+const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
 async function main() {
@@ -29,6 +29,13 @@ async function main() {
     });
   }
 
+  for (const row of read(path.join(__dirname, '../quantities.txt')).trim().split('\n')) {
+    const [role, word] = row.split(' ');
+    const numbers = tokenize('CONST amount = ' + word).flat()
+      .filter(([, scope]) => scope === 'constant.numeric.hlpc').map(([value]) => value);
+    assert.deepEqual(numbers, role === 'NUMBER' ? [word] : [], row);
+  }
+
   function check(text, expected) {
     const tokens = tokenize(text).flat();
     for (const [word, role] of Object.entries(expected)) {
@@ -42,8 +49,8 @@ async function main() {
     START: 'keyword.control', put: 'support.function.call'
   });
   check('Button submit\nSTATE ready = false\nLET result = outer(inner()) WITH Latest', {
-    Button: 'support.type', submit: 'variable.other.readwrite', ready: 'variable.other.readwrite',
-    result: 'variable.other.readwrite', outer: 'support.function.call', inner: 'support.function.call',
+    Button: 'support.type', submit: 'variable.other.readwrite', ready: 'markup.bold.variable.other.readwrite.state',
+    result: 'markup.bold.variable.other.readonly.local', outer: 'support.function.call', inner: 'support.function.call',
     Latest: 'support.type'
   });
   check('ACTION copy\n    TAKES\n        source-id\n        destination\n    RETURN "START # text" # STOP', {
@@ -56,13 +63,68 @@ async function main() {
     MATCH: 'keyword.control', value: 'variable.parameter', display: 'support.function.call'
   });
   check('EVENT edited CARRIES text\nWHEN edited RECEIVES input IF valid(input)\n    EMIT saved SENDS input', {
-    edited: 'entity.name.tag', saved: 'entity.name.tag', input: 'variable.parameter',
+    edited: 'entity.name.tag.event', saved: 'entity.name.tag', input: 'variable.parameter',
     IF: 'keyword.control', valid: 'support.function.call'
   });
   check('    VIBE START fake()\n\n        STOP # prose\n    START real()', {
     'START fake()': 'markup.italic.vibe', 'STOP # prose': 'markup.italic.vibe', real: 'support.function.call'
   });
   assert.deepEqual(tokenize('keep the draft visible')[0], [['keep the draft visible', 'source.hlpc']]);
+  const prose = 'true false none grant deny';
+  const palette = read(path.join(root, 'examples/palette-history.hlpc'));
+  check(palette, {
+    links: 'markup.bold.variable.other.readwrite.state', ink: 'markup.bold.variable.other.readonly.local',
+    sky: 'variable.other.property', lake: 'variable.other.property', paper: 'variable.other.property',
+    chalk: 'variable.other.property', given: 'variable.other.property'
+  });
+  assert.ok(!tokenize(palette).flat().some(([,s]) => s.startsWith('constant.')));
+  check('MATCH result\n    agreed MATCH\n        absent: CONTINUE\n    grant: proceed()\nsteps: finish', {
+    agreed: 'constant.other.enum', absent: 'constant.other.enum', grant: 'constant.other.enum',
+    steps: 'variable.other.property'
+  });
+  assert.deepEqual(tokenize(prose)[0], [[prose, 'source.hlpc']]);
+  check(read(path.join(root, 'examples/highlighter.hlpc')), {
+    newline: 'constant.other.enum', 'comment marker outside string': 'constant.other.pattern.prose',
+    'opening quote': 'constant.other.pattern.prose', 'numeric literal': 'constant.other.pattern.prose',
+    'known operator or punctuation': 'constant.other.pattern.prose', OTHERWISE: 'keyword.control'
+  });
+  const branches = [
+    'MATCH input',
+    '    the clock reads "12:30": refresh()',
+    '        show this message: try again',
+    '    found BINDS item: display(item)',
+    '    OTHERWISE: STOP',
+    'outside the match: ordinary prose'
+  ].join('\n');
+  check(branches, {
+    'the clock reads "12:30"': 'constant.other.pattern.prose', refresh: 'support.function.call',
+    found: 'constant.other.enum', BINDS: 'keyword.operator.word', item: 'variable.parameter',
+    OTHERWISE: 'keyword.control', STOP: 'keyword.control'
+  });
+  assert.equal(tokenize(branches).flat().filter(([,s]) => s === 'constant.other.pattern.prose.hlpc').length, 1);
+  check('TYPE verdict = grant OR deny CARRIES reason\nTYPE choice = true OR false OR none', {
+    grant: 'constant.other.enum', deny: 'constant.other.enum', true: 'constant.other.enum',
+    false: 'constant.other.enum', none: 'constant.other.enum'
+  });
+  for (const [family, keywords] of Object.entries({
+    structure: ['DEFINE', 'TYPE', 'MODULE', 'EXTERNAL'],
+    value: ['STATE', 'CONST', 'LET', 'DERIVE'],
+    operation: ['COMPUTE', 'READ', 'ACTION'],
+    reactivity: ['STREAM', 'EVENT']
+  })) {
+    for (const keyword of keywords) {
+      const name = keyword === 'DEFINE' ? 'Widget' : 'sample';
+      check(keyword + ' ' + name, { [keyword]: 'storage.type.' + family });
+    }
+  }
+  check('EXTERNAL backend\nCONST limit = 2\nDERIVE busy = false\nSTREAM edits CARRIES text', {
+    backend: 'entity.name.namespace.external', limit: 'constant.other.declared',
+    busy: 'markup.bold.variable.other.readonly.derived', edits: 'entity.name.tag.stream'
+  });
+  check('ASYNC READ fetch\n    RETURNS reading\nWHEN ready\n    SET flag = true\n    EMIT saved', {
+    ASYNC: 'storage.modifier', RETURNS: 'keyword.other.result', WHEN: 'keyword.control',
+    SET: 'keyword.control', flag: 'variable.other.readwrite.target', EMIT: 'keyword.control'
+  });
   assert.ok(!tokenize('VIBE\n    ACTION pretend\n    call()').flat().some(([,s]) => s.includes('function')));
 
   let units = 0;

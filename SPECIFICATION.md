@@ -296,6 +296,8 @@ WHILE queue is not empty
 
 Ordinary collection and domain operations are expressed as named calls. A block `WHILE` repeats; a temporal modifier `WHILE` limits applicability. Neither implies polling, automatic yielding or cancellation of already running operations. `UNTIL` terminates the indicated behaviour; whether a loop tests before its first iteration is a remaining grammar question when not obvious.
 
+**Working interpretation.** A `MATCH` branch can describe a pattern in prose. In the [highlighter example](examples/highlighter.hlpc), `comment marker outside string: consume until line end as comment` uses the whole phrase before the colon as the condition. The words describe what to recognize. They introduce no local names. How to tell a one-word description from a tag, and how to read `IF` inside the phrase, remain on the [open agenda](design/DESIGN-STATUS.md#open-design-agenda).
+
 #### Nested patterns
 
 Under [D28](design/DESIGN-STATUS.md#d28--nested-pattern-matching), `tag MATCH` selects the outer tag and continues matching against its single payload. The indented branches inspect that payload. A sibling at the outer indentation still matches the original value.

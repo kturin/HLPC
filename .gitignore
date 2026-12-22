@@ -1,8 +1,69 @@
-# Editor settings
-/.idea/
+# JetBrains IDEs
+.idea/
+.fleet/
+*.iml
+*.ipr
+*.iws
+*.DotSettings.user
+
+# Visual Studio
+.vs/
+*.suo
+*.sln.user
+*.csproj.user
+*.vcxproj.user
+*.vbproj.user
+*.fsproj.user
+
+# VS Code and compatible editors
+.vscode/
+.vscode-insiders/
+.vscode-test/
+*.code-workspace
+.cursor/
+.windsurf/
+
+# Other editor workspaces
+.zed/
+.nova/
+*.sublime-project
+*.sublime-workspace
+.settings/
+.classpath
+.project
+nbproject/private/
+*.swp
+*.swo
+
+# Harness settings
+/.agents/
+/.claude/
+/.codex/
 
 # Private workspace
 /local/
 
 # Python bytecode
 __pycache__/
+*.pyc
+*.pyo
+
+# Editor builds and local test environments
+node_modules/
+.gradle/
+/build/
+/out/
+/dist/
+/target/
+/editors/**/build/
+/editors/**/out/
+/editors/**/dist/
+/editors/**/target/
+/editors/**/bin/
+*.class
+*.jar
+*.vsix
+hlpc-jetbrains-*.zip
+hlpc-textmate*.zip
+HLPC-Colour-*.zip
+/editors/**/*.zip

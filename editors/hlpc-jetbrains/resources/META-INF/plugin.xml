@@ -1,0 +1,18 @@
+<idea-plugin>
+  <id>org.hlpc.language</id>
+  <name>HLPC</name>
+  <version>0.1.1</version>
+  <vendor>HLPC</vendor>
+  <description>Role-based highlighting and same-file declaration navigation for HLPC intent descriptions.</description>
+  <idea-version since-build="263" until-build="263.*"/>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <fileType name="HLPC" language="HLPC" extensions="hlpc" implementationClass="hlpc.Hlpc$File" fieldName="INSTANCE"/>
+    <lang.parserDefinition language="HLPC" implementationClass="hlpc.Hlpc$Parser"/>
+    <lang.syntaxHighlighterFactory language="HLPC" implementationClass="hlpc.Hlpc$Factory"/>
+    <colorSettings implementation="hlpc.Hlpc$Colours" displayName="HLPC"/>
+    <additionalTextAttributes scheme="Default" file="colorSchemes/HlpcLight.xml"/>
+    <additionalTextAttributes scheme="Darcula" file="colorSchemes/HlpcDark.xml"/>
+    <gotoDeclarationHandler implementation="hlpc.Hlpc$Navigation"/>
+  </extensions>
+</idea-plugin>

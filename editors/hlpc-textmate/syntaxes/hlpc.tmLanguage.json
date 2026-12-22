@@ -61,10 +61,6 @@
         {
           "name": "constant.numeric.hlpc",
           "match": "(?<![\\w-])[0-9]+(?:\\.[0-9]+)?(?:ms|min|h|s|kg|g|ml|%|°C)?(?![\\w-])"
-        },
-        {
-          "name": "constant.language.hlpc",
-          "match": "(?<![\\w-])(?:true|false|none)(?![\\w-])"
         }
       ]
     },
@@ -74,13 +70,13 @@
           "begin": "^([ \\t]*)(?:(TYPE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\\s*=\\s*|(RETURNS)\\s+)(?=[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\s+(?:CARRIES|OR)\\b)",
           "beginCaptures": {
             "2": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.structure.hlpc"
             },
             "3": {
               "name": "entity.name.type.hlpc"
             },
             "4": {
-              "name": "storage.type.hlpc"
+              "name": "keyword.other.result.hlpc"
             }
           },
           "end": "^(?!\\1[ \\t]+OR\\s)",
@@ -105,7 +101,7 @@
           "match": "(?<![\\w-])(DEFINE)\\s+([A-Z][a-z][A-Za-z0-9]*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.structure.hlpc"
             },
             "2": {
               "name": "entity.name.type.hlpc"
@@ -116,7 +112,7 @@
           "match": "(?<![\\w-])(MODULE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.structure.hlpc"
             },
             "2": {
               "name": "entity.name.namespace.hlpc"
@@ -127,7 +123,7 @@
           "match": "(?<![\\w-])(TYPE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.structure.hlpc"
             },
             "2": {
               "name": "entity.name.type.hlpc"
@@ -138,7 +134,7 @@
           "match": "(?<![\\w-])(COMPUTE|READ|ACTION)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.operation.hlpc"
             },
             "2": {
               "name": "entity.name.function.hlpc"
@@ -146,24 +142,68 @@
           }
         },
         {
-          "match": "(?<![\\w-])(EVENT|STREAM)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "match": "(?<![\\w-])(EVENT)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.reactivity.hlpc"
             },
             "2": {
-              "name": "entity.name.tag.hlpc"
+              "name": "entity.name.tag.event.hlpc"
             }
           }
         },
         {
-          "match": "(?<![\\w-])(STATE|DERIVE|LET|EXTERNAL)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "match": "(?<![\\w-])(STREAM)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.reactivity.hlpc"
             },
             "2": {
-              "name": "variable.other.readwrite.hlpc"
+              "name": "entity.name.tag.stream.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(STATE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.value.hlpc"
+            },
+            "2": {
+              "name": "markup.bold.variable.other.readwrite.state.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(DERIVE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.value.hlpc"
+            },
+            "2": {
+              "name": "markup.bold.variable.other.readonly.derived.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(LET)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.value.hlpc"
+            },
+            "2": {
+              "name": "markup.bold.variable.other.readonly.local.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(EXTERNAL)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.structure.hlpc"
+            },
+            "2": {
+              "name": "entity.name.namespace.external.hlpc"
             }
           }
         },
@@ -171,10 +211,10 @@
           "match": "(?<![\\w-])(CONST)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "storage.type.value.hlpc"
             },
             "2": {
-              "name": "variable.other.constant.hlpc"
+              "name": "constant.other.declared.hlpc"
             }
           }
         },
@@ -253,13 +293,48 @@
     "patterns": {
       "patterns": [
         {
+          "begin": "^([ \\t]*)(MATCH)(?![\\w-])",
+          "beginCaptures": {
+            "2": { "name": "keyword.control.hlpc" }
+          },
+          "end": "^(?!\\1[ \\t]|[ \\t]*$)",
+          "patterns": [
+            {
+              "match": "^[ \\t]*([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?=\\s+MATCH\\s*$)",
+              "captures": {
+                "1": { "name": "constant.other.enum.hlpc" }
+              }
+            },
+            {
+              "comment": "Keep indented branch instructions out of the parent matcher. A nested MATCH opens its own context.",
+              "begin": "^([ \\t]*)(?:([a-z][a-z0-9-]*)(?=[ \\t]+BINDS\\b|[ \\t]*:)|(OTHERWISE)(?=[ \\t]*:))",
+              "beginCaptures": {
+                "2": { "name": "constant.other.enum.hlpc" },
+                "3": { "name": "keyword.control.hlpc" }
+              },
+              "end": "^(?!\\1[ \\t]|[ \\t]*$)",
+              "patterns": [{ "include": "$self" }]
+            },
+            {
+              "comment": "A prose pattern ends at an unquoted colon. Leave explicit bindings, calls, mappings and comments to their own rules.",
+              "begin": "^([ \\t]*)((?=\\p{Ll}|\\p{Lu}\\p{Ll})(?:[^\\n\"#:{}()\\[\\]]|\"(?:\\\\.|[^\"\\\\\\n])*\")+?)(?=[ \\t]*:)",
+              "beginCaptures": {
+                "2": { "name": "constant.other.pattern.prose.hlpc" }
+              },
+              "end": "^(?!\\1[ \\t]|[ \\t]*$)",
+              "patterns": [{ "include": "$self" }]
+            },
+            { "include": "$self" }
+          ]
+        },
+        {
           "match": "(?<![\\w-])(SET)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
               "name": "keyword.control.hlpc"
             },
             "2": {
-              "name": "variable.other.readwrite.hlpc"
+              "name": "variable.other.readwrite.target.hlpc"
             }
           }
         },
@@ -278,7 +353,7 @@
           "match": "(?<![\\w-])(RETURNS)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
           "captures": {
             "1": {
-              "name": "storage.type.hlpc"
+              "name": "keyword.other.result.hlpc"
             },
             "2": {
               "name": "entity.name.type.result.hlpc"
@@ -305,8 +380,8 @@
           "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=\\s+WITH\\s+[a-z0-9\"({])"
         },
         {
-          "name": "constant.other.enum.hlpc",
-          "match": "(?<!\\S)[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=:|\\s+MATCH\\s*$)"
+          "name": "variable.other.property.hlpc",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=:)"
         }
       ]
     },
@@ -333,8 +408,32 @@
           "match": "(?<![\\w-])(?:NOT\\s+GUARANTEED|ASSUME|CONSEQUENCE|FORBID|GUARANTEE|INVARIANT|OPTIMIZE|PREFER|REQUIRE|UNRESOLVED|UNSPECIFIED)(?![\\w-])"
         },
         {
-          "name": "storage.type.hlpc",
-          "match": "(?<![\\w-])(?:ACTION|ASYNC|COMPUTE|CONST|DEFINE|DERIVE|EVENT|EXTERNAL|LET|LIFETIME|MODULE|READ|RETURNS|STATE|STREAM|SYNC|TYPE)(?![\\w-])"
+          "name": "storage.type.structure.hlpc",
+          "match": "(?<![\\w-])(?:DEFINE|EXTERNAL|MODULE|TYPE)(?![\\w-])"
+        },
+        {
+          "name": "storage.type.value.hlpc",
+          "match": "(?<![\\w-])(?:CONST|DERIVE|LET|STATE)(?![\\w-])"
+        },
+        {
+          "name": "storage.type.operation.hlpc",
+          "match": "(?<![\\w-])(?:ACTION|COMPUTE|READ)(?![\\w-])"
+        },
+        {
+          "name": "storage.type.reactivity.hlpc",
+          "match": "(?<![\\w-])(?:EVENT|STREAM)(?![\\w-])"
+        },
+        {
+          "name": "storage.modifier.hlpc",
+          "match": "(?<![\\w-])(?:ASYNC|SYNC)(?![\\w-])"
+        },
+        {
+          "name": "keyword.other.result.hlpc",
+          "match": "(?<![\\w-])(?:RETURNS)(?![\\w-])"
+        },
+        {
+          "name": "keyword.other.lifetime.hlpc",
+          "match": "(?<![\\w-])(?:LIFETIME)(?![\\w-])"
         },
         {
           "name": "keyword.control.hlpc",
