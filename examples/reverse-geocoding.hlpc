@@ -13,6 +13,7 @@ SYNC COMPUTE valid TAKES location
         AND location.longitude is between -180 and 180
 
 ASYNC READ reverse-geocode TAKES location
+    RETURNS found CARRIES address OR not-found OR unavailable
     RETURN AWAIT geo-api.resolve(location)
         WITH Timeout USING 5s
 

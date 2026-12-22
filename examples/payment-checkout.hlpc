@@ -22,25 +22,32 @@ EXTERNAL inventory
 EXTERNAL payment-providers
 STATE orders = [] WITH Durable
 STATE attempts = [] WITH Durable
+STATE submission-outcomes = [] WITH Durable
 STATE webhook-inbox = [] WITH Durable
 STATE fulfillment-outbox = [] WITH Durable
 
 ASYNC ACTION confirm-checkout TAKES customer, checkout-id, quote-id, method, submission-id
+    RETURNS accepted CARRIES attempt OR already-paid CARRIES order
+        OR quote-changed CARRIES quote OR rejected OR out-of-stock
     REQUIRE authenticated customer
     verify authorization and apply rate limits
+    GUARANTEE the transaction records the first tagged outcome in submission-outcomes
+        under customer, checkout-id and submission-id, including on early return,
+        together with any changes to the order, inventory and attempt
     DurableTransaction WITHIN checkout-storage
         LET order = get-or-create-order(checkout-id, customer)
-        RETURN previously recorded submission outcome IF exists
-        RETURN order IF order is paid
-        RETURN active-attempt(order) IF exists
+        RETURN submission-outcomes[customer, checkout-id, submission-id] IF exists
+        RETURN already-paid WITH order IF order is paid
+        LET current = the active attempt for order, if any
+        RETURN accepted WITH current IF current exists
         LET quote = calculate-authoritative-quote(order)
         RETURN quote-changed WITH quote IF quote.id != quote-id
         RETURN rejected IF method unavailable OR fraud checks fail
         reserve inventory OR RETURN out-of-stock
         LET attempt = persist-attempt(order, quote, method)
-        record submission identity and attempt together
+        LET outcome = accepted WITH attempt
     START prepare-payment(attempt.id)
-    RETURN attempt
+    RETURN outcome
     GUARANTEE repeated submission identity resolves to same logical outcome
 
 ASYNC ACTION prepare-payment TAKES attempt-id
@@ -140,11 +147,13 @@ WHEN checkout reveals verified paid order
 ASYNC ACTION submit-payment
     SET submitting = true
     persist new submission identity before transmission
-    MATCH AWAIT server.confirm-checkout(customer, checkout-id, accepted-quote, method, submission-id)
+    LET outcome = AWAIT server.confirm-checkout(customer, checkout-id, accepted-quote, method, submission-id)
+    MATCH outcome
         quote-changed BINDS quote: SET accepted-quote = none
-        attempt:
+        accepted BINDS attempt:
             SET uncertain = true
             display payment in progress
+        already-paid BINDS order: display paid status for order
         OTHERWISE: display outcome
     ON FAILURE
         SET uncertain = true
@@ -177,6 +186,16 @@ Scenario concurrent-tabs
     given: two tabs share unpaid checkout
     steps: simultaneously submit different payment methods
     expect: at most one unresolved attempt and at most one charge
+
+Scenario shared-attempt
+    given: the first tab created an attempt that is still active
+    steps: submit from another tab with a fresh submission identity, then replay that submission
+    expect: all responses identify the same accepted attempt, only the first submission starts preparation
+
+Scenario replay-after-payment
+    given: an accepted attempt has since paid the order
+    steps: replay the original submission, then confirm with a fresh submission identity
+    expect: replay returns the original accepted attempt, the fresh submission returns already-paid
 
 Scenario lost-response
     given: provider may have accepted payment creation

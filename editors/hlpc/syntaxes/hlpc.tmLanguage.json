@@ -1,0 +1,350 @@
+{
+  "name": "HLPC",
+  "scopeName": "source.hlpc",
+  "fileTypes": [
+    "hlpc"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#vibe"
+    },
+    {
+      "include": "#literals"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#parameters"
+    },
+    {
+      "include": "#patterns"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#keywords"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "name": "comment.line.number-sign.hlpc",
+      "match": "#.*$"
+    },
+    "vibe": {
+      "begin": "^([ \\t]*)(VIBE)(?![\\w-])",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.vibe.hlpc"
+        }
+      },
+      "end": "^(?!\\1[ \\t]|[ \\t]*$)",
+      "contentName": "markup.italic.vibe.hlpc"
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.hlpc",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.hlpc",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "constant.numeric.hlpc",
+          "match": "(?<![\\w-])[0-9]+(?:\\.[0-9]+)?(?:ms|min|h|s|kg|g|ml|%|°C)?(?![\\w-])"
+        },
+        {
+          "name": "constant.language.hlpc",
+          "match": "(?<![\\w-])(?:true|false|none)(?![\\w-])"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "begin": "^([ \\t]*)(?:(TYPE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\\s*=\\s*|(RETURNS)\\s+)(?=[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\s+(?:CARRIES|OR)\\b)",
+          "beginCaptures": {
+            "2": {
+              "name": "storage.type.hlpc"
+            },
+            "3": {
+              "name": "entity.name.type.hlpc"
+            },
+            "4": {
+              "name": "storage.type.hlpc"
+            }
+          },
+          "end": "^(?!\\1[ \\t]+OR\\s)",
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "name": "keyword.operator.word.hlpc",
+              "match": "(?<![\\w-])(?:OR)(?![\\w-])"
+            },
+            {
+              "include": "#parameters"
+            },
+            {
+              "name": "constant.other.enum.hlpc",
+              "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\w-])"
+            }
+          ]
+        },
+        {
+          "match": "(?<![\\w-])(DEFINE)\\s+([A-Z][a-z][A-Za-z0-9]*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "entity.name.type.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(MODULE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "entity.name.namespace.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(TYPE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "entity.name.type.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(COMPUTE|READ|ACTION)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "entity.name.function.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(EVENT|STREAM)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "entity.name.tag.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(STATE|DERIVE|LET|EXTERNAL)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "variable.other.readwrite.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(CONST)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "variable.other.constant.hlpc"
+            }
+          }
+        },
+        {
+          "match": "^\\s*([A-Z][a-z][A-Za-z0-9]*)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "support.type.hlpc"
+            },
+            "2": {
+              "name": "variable.other.readwrite.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(WITH)\\s+([A-Z][a-z][A-Za-z0-9]*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.word.hlpc"
+            },
+            "2": {
+              "name": "support.type.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(AS)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.word.hlpc"
+            },
+            "2": {
+              "name": "variable.other.readwrite.hlpc"
+            }
+          }
+        }
+      ]
+    },
+    "parameters": {
+      "patterns": [
+        {
+          "begin": "^([ \\t]*)(TAKES(?=[ \\t]*(?:#.*)?$))(?![\\w-])",
+          "beginCaptures": {
+            "2": {
+              "name": "keyword.operator.word.hlpc"
+            }
+          },
+          "end": "^(?!\\1[ \\t]|[ \\t]*$)",
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "name": "variable.parameter.hlpc",
+              "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\w-])"
+            }
+          ]
+        },
+        {
+          "begin": "(?<![\\w-])(TAKES|CARRIES|BINDS|RECEIVES)(?![\\w-])",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.operator.word.hlpc"
+            }
+          },
+          "end": "(?=[:#]|[A-Z]|$)",
+          "patterns": [
+            {
+              "name": "variable.parameter.hlpc",
+              "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\w-])"
+            }
+          ]
+        }
+      ]
+    },
+    "patterns": {
+      "patterns": [
+        {
+          "match": "(?<![\\w-])(SET)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.hlpc"
+            },
+            "2": {
+              "name": "variable.other.readwrite.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(WHEN|EMIT)\\s+((?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.)*[a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?=\\s+(?:SENDS|RECEIVES)\\b)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.hlpc"
+            },
+            "2": {
+              "name": "entity.name.tag.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(RETURNS)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "storage.type.hlpc"
+            },
+            "2": {
+              "name": "entity.name.type.result.hlpc"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w-])(FINISHES\\s+WITH)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.hlpc"
+            },
+            "2": {
+              "name": "constant.other.enum.hlpc"
+            }
+          }
+        },
+        {
+          "name": "constant.other.enum.hlpc",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=\\s+(?:BINDS|CARRIES)\\b)"
+        },
+        {
+          "name": "constant.other.enum.hlpc",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=\\s+WITH\\s+[a-z0-9\"({])"
+        },
+        {
+          "name": "constant.other.enum.hlpc",
+          "match": "(?<!\\S)[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=:|\\s+MATCH\\s*$)"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "support.function.call.hlpc",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=\\()"
+        },
+        {
+          "name": "variable.other.object.hlpc",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?=\\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)"
+        },
+        {
+          "name": "variable.other.property.hlpc",
+          "match": "(?<=\\.)[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\w-])"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.other.contract.hlpc",
+          "match": "(?<![\\w-])(?:NOT\\s+GUARANTEED|ASSUME|CONSEQUENCE|FORBID|GUARANTEE|INVARIANT|OPTIMIZE|PREFER|REQUIRE|UNRESOLVED|UNSPECIFIED)(?![\\w-])"
+        },
+        {
+          "name": "storage.type.hlpc",
+          "match": "(?<![\\w-])(?:ACTION|ASYNC|COMPUTE|CONST|DEFINE|DERIVE|EVENT|EXTERNAL|LET|LIFETIME|MODULE|READ|RETURNS|STATE|STREAM|SYNC|TYPE)(?![\\w-])"
+        },
+        {
+          "name": "keyword.control.hlpc",
+          "match": "(?<![\\w-])(?:AFTER|ATOMIC|AWAIT|BECOMES|BEFORE|CANCEL|CHANGES|CONTINUE|EMIT|EVERY|FINALLY|FINISHES|FOR\\s+EACH|IF|MATCH|ON\\s+FAILURE|OTHERWISE|PER|RETURN|SET|START|STOP|UNTIL|WHEN|WHILE)(?![\\w-])"
+        },
+        {
+          "name": "keyword.operator.word.hlpc",
+          "match": "(?<![\\w-])(?:ALL\\s+OF|AND|ANY\\s+OF|AS|BINDS|CARRIES|FIRST\\s+OF|FROM|NONE\\s+OF|NOT|ONLY\\s+IF|ON|OR|OVER|RECEIVES|SENDS|TAKES|TO|UNLESS|USING|WHERE|WITH|WITHIN)(?![\\w-])"
+        }
+      ]
+    }
+  }
+}

@@ -2,7 +2,8 @@
 MODULE merge-settings
 
 # Two editors changed independent settings from the same saved snapshot.
-# Each slot is absent or present WITH value. Even present WITH none is a stored value.
+TYPE setting-slot = absent OR present CARRIES value
+# Even present WITH none is a stored value.
 # Compare slots by tag and, when present, by exact scalar value.
 
 SYNC COMPUTE reconcile TAKES base, left, right
@@ -30,6 +31,7 @@ SYNC COMPUTE merge TAKES base, left, right
     RETURN (merged, conflicts)
 
 SYNC COMPUTE slot TAKES settings, key
+    RETURNS setting-slot
     IF key exists in settings
         RETURN present WITH settings[key]
     RETURN absent

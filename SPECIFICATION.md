@@ -197,7 +197,14 @@ LET reason = AWAIT lookup-reason(badge)
 RETURN deny WITH reason
 ```
 
-`FINISHES WITH` is an existing outcome selector. In `WHEN attempt FINISHES WITH cancelled`, the handler selects an observed cancellation. It neither requests cancellation nor constructs a new outcome.
+`FINISHES WITH` is an existing outcome selector. In `WHEN attempt FINISHES WITH cancelled`, the handler selects an observed cancellation. It neither requests cancellation nor constructs a new outcome. A completion handler can bind the selected payload just like a `MATCH` branch. In `WHEN upload-attempt FINISHES WITH success BINDS result`, only success triggers the handler and `result` is local to it.
+
+In a tagged `TYPE` or `RETURNS` declaration, `OR` starts the next alternative. Commas after `CARRIES` separate fields of the current alternative. For example, `RETURNS rendered CARRIES document OR busy` gives only `rendered` a payload. If the payload itself has alternatives, name them separately.
+
+```hlpc
+TYPE reason = timeout OR refused
+TYPE result = failed CARRIES reason OR succeeded
+```
 
 For a declaration such as `TYPE verdict = grant OR deny CARRIES reason`, `CARRIES` describes the data a denial contains. In a `MATCH` branch, `deny BINDS why` selects a denial and makes its reason available locally as `why`. The name can differ from the declared field. The `grant` branch needs no binding. See the [worked example](design/proposals/call-notation.md#tagged-values-and-patterns).
 
@@ -255,7 +262,19 @@ ASYNC ACTION persist-cart TAKES cart
 
 Purity concerns externally observable semantics, not the use of local mutation. A `COMPUTE` may use local scratch structures. It may not read mutable environmental state or cause relevant effects through a nested call. A `READ` may consult mutable state; incidental logging, quota consumption or cache updates are only outside its contract if explicitly irrelevant to the abstraction. If those effects matter, expose them or use `ACTION`. Computations with hidden clocks or randomness are not deterministic unless these inputs are supplied or the intent states a different contract.
 
-`RETURNS` states possible outcomes; `RETURN` specifies actual behaviour. Domain outcomes (e.g. invalid credentials) are distinct from transport errors, unexpected failure and cancellation. A contract should identify which distinction matters; the complete outcome algebra remains open.
+`RETURNS` declares possible results. It can describe them inline or refer to a named `TYPE`. `RETURN` supplies an actual result.
+
+```hlpc
+TYPE reading = plausible CARRIES value OR implausible CARRIES raw OR sensor-unavailable
+
+ASYNC READ read-zone-moisture TAKES zone
+    RETURNS reading
+    RETURN AWAIT soil-sensor.read(zone)
+```
+
+In the [greenhouse](examples/greenhouse.hlpc), `RETURNS reading` gives callers the alternatives above. They match `plausible BINDS value` directly. The type name adds no enclosing tag.
+
+Domain outcomes such as invalid credentials are distinct from transport errors, unexpected failure and cancellation. A contract should identify which distinctions matter. The complete outcome algebra remains open.
 
 ## 5. Control, relationships and events
 

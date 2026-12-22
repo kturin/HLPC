@@ -28,6 +28,10 @@ WHEN login-button.clicked IF can-login
         WITH First
         PER login-session
 
+ASYNC ACTION authenticate TAKES submitted-name, submitted-password
+    RETURNS authenticated CARRIES session OR rejected
+    RETURN the authentication service's decision for the submitted credentials
+
 ASYNC ACTION login TAKES submitted-name, submitted-password
     SET status = pending
     MATCH AWAIT authenticate(submitted-name, submitted-password)

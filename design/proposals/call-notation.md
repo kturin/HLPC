@@ -55,6 +55,8 @@ MATCH decide(badge-is-revoked)
 
 The call is `decide(badge-is-revoked)`. The value `deny WITH revoked` supplies the reason. Matching it introduces `why` with the value `revoked`. A reader can recognize where the data comes from and where a new name enters scope. Compare [`WITH` on a call and on a tag](../../SPECIFICATION.md#reading-with).
 
+[D30](../DESIGN-STATUS.md#d30--payload-boundaries-and-completion-handlers) clarifies where a payload ends. In `RETURNS found CARRIES key, value OR missing`, both fields belong to `found`. A completion handler can also match and bind an outcome, as in `WHEN lookup FINISHES WITH failure BINDS error`.
+
 ## Nested patterns
 
 **Accepted in [D28](../DESIGN-STATUS.md#d28--nested-pattern-matching).** In the [settings merge](../../examples/three-way-merge.hlpc), `result` stands for the result of reconciling the current key. Prefer the compact form when the only use of the agreed slot is to inspect its tag.

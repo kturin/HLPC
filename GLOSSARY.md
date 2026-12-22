@@ -76,7 +76,7 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `STOP` | Ends the current operation or block without a result. |
 | `CONTINUE` | Skips the rest of the current iteration. |
 | `RETURN` | Completes an operation with a value or outcome. |
-| `RETURNS` | Declares the possible results of an operation. |
+| `RETURNS` | Declares possible results inline or by naming a `TYPE`. For example, `RETURNS reading` reuses the [greenhouse](examples/greenhouse.hlpc) reading alternatives. |
 
 ### Time
 
@@ -119,10 +119,10 @@ Status of every row: candidate kernel construct in this draft, not a final reser
 | `WITH` | [Read the expression on the left](SPECIFICATION.md#reading-with). A call or declaration takes an extension (`WITH Latest`, `WITH Durable`). A tag takes a payload (`deny WITH revoked`). The phrase `FINISHES WITH cancelled` selects an outcome. |
 | `TAKES` | Declares positional inputs or named groups for an operation, module or extension. See [declarations and calls](SPECIFICATION.md#declarations-and-calls). |
 | `USING` | Supplies extension arguments, as in `WITH Debounce USING 300ms`. |
-| `CARRIES` | Declares the data associated with an event, stream emission or tagged alternative. |
+| `CARRIES` | Declares the data associated with an event, stream emission or tagged alternative. In a tagged declaration, commas separate payload fields and `OR` starts the next alternative. |
 | `SENDS` | Supplies the payload of an emission, as in `EMIT edited SENDS current-text`. |
 | `RECEIVES` | Binds incoming data to local names. In `WHEN edited RECEIVES text`, the handler can use `text`. Use `IF` for filtering. |
-| `BINDS` | Extracts a matched payload into local names. In `deny BINDS why`, the branch can use `why` for the supplied reason. |
+| `BINDS` | Extracts a matched payload into local names in a `MATCH` branch or a `FINISHES WITH` handler. In `deny BINDS why`, the branch can use `why` for the supplied reason. |
 | `FROM`, `TO` | Source and target, for example `CHANGES TO value`. |
 | `ON` | Attaches a condition or handler, for example `ON FAILURE`. Outcome semantics are open. |
 | `ONLY IF`, `UNLESS` | Conditional applicability. |

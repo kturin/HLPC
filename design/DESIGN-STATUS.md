@@ -246,6 +246,32 @@ Decisions D01 to D14 above predate this log.
 - **Reasoning:** Readers can now distinguish calls from declarations, payloads and patterns by their notation. The version identifies which conventions an example follows.
 - **Decided by:** The author.
 
+### D30 — Payload boundaries and completion handlers
+
+- **Date:** 2026-12-22
+- **Status:** accepted
+- **Decision:** In tagged declarations, `OR` starts another alternative and commas separate fields after `CARRIES`. Declare alternatives within a field separately. A `FINISHES WITH` handler can use `BINDS` to name the selected payload locally.
+- **Reasoning:** Readers can tell which fields belong to a tag and recognize the same binding operation in a branch and a completion handler.
+- **Affects:** [Reading WITH](../SPECIFICATION.md#reading-with) and [tagged values](proposals/call-notation.md#tagged-values-and-patterns).
+- **Decided by:** The author.
+
+### D31 — Checkout submission outcomes
+
+- **Date:** 2026-12-22
+- **Status:** accepted for the [checkout example](../examples/payment-checkout.hlpc)
+- **Decision:** Report both a new and an existing active attempt as `accepted WITH attempt`. Preserve the recorded outcome on replay. A paid order has a distinct `already-paid` outcome.
+- **Reasoning:** Both tabs should show payment in progress for the same attempt. Acceptance alone says nothing about whether payment succeeded.
+- **Decided by:** The author.
+
+### D32 — Named return types
+
+- **Date:** 2026-12-22
+- **Status:** accepted
+- **Decision:** An operation can use `RETURNS` with a named `TYPE` or declare its results inline. Callers match the declared alternatives directly.
+- **Reasoning:** A shared declaration keeps the result shape visible in one place when several operations or callers use it.
+- **Affects:** [Specification](../SPECIFICATION.md), [greenhouse](../examples/greenhouse.hlpc) and [settings merge](../examples/three-way-merge.hlpc).
+- **Decided by:** The author.
+
 ## Change discipline
 
 Record consequential decisions with their rationale and adoption status. Update examples when semantics change, but do not use an example alone as proof that a feature is adopted. Review language changes by meaningful distinction, composability, cognitive cost and language ownership. Preserve author choice about abstraction and document purpose. No release milestones or implementation commitments are implied by this agenda.

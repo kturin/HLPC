@@ -316,21 +316,40 @@ LEGACY_NOTATION = (
     (r"^(?:(?:SYNC|ASYNC)\s+)?(?:ACTION|READ|COMPUTE|MODULE|DEFINE)\s+[\w.-]+\(",
      "declare inputs with TAKES or omit the empty parameter list"),
     (r"^(?:EVENT|STREAM)\s+[\w.-]+\(", "declare the payload with CARRIES"),
+    (r"^WHEN\s+[\w.-]+\s+emits\b", "receive the sample with RECEIVES and inspect its tag with MATCH"),
     (r"^EMIT\s+[\w.-]+\(", "supply the payload with SENDS"),
     (r"^WHEN\s+[\w.-]+\([^)]*\)(?:\s+IF\b|$)", "check for a payload to bind with RECEIVES"),
     (r"^WHEN\s+[\w.-]+\s+WITH\b", "bind the event or stream payload with RECEIVES"),
     (r"\bFINISHES\s+WITH\s+(?:success|failure)\(", "bind the outcome payload with BINDS"),
     (r"\bWITH\s+[A-Z][A-Za-z0-9]*\(", "configure an extension with USING"),
     (r"^[a-z][\w-]*\(.+\):", "match a tag with BINDS or a nested MATCH"),
-    (r"^START\s+[\w.-]+(?:$|\s+(?:AS|PER|WITH|WHEN|AFTER)\b)",
+    (r"^START\s+[\w.-]+(?:$|\s+(?:AS|PER|WITH|WHEN|AFTER|IF)\b)",
      "use parentheses on an operation call, even when it takes no arguments"),
 )
 
 
 def check_notation(unit: dict, findings: list[Finding]):
+    declaration_indent = None
     for lineno, code in unit["lines"]:
+        text = code.strip()
+        if not text:
+            continue
+        depth = len(code) - len(code.lstrip())
+        # A wrapped condition can legitimately continue with OR ready(x).
+        header = re.match(r"^(?:RETURNS\b|TYPE\s+[\w.-]+\s*=)\s*", text)
+        if header:
+            declaration_indent = depth
+            alternatives = text[header.end():]
+        elif declaration_indent is not None and depth > declaration_indent and re.match(r"OR\s", text):
+            alternatives = text[2:].lstrip()
+        else:
+            declaration_indent = None
+            alternatives = ""
+        if re.search(r"(?:^|\s+OR\s+)[\w.-]+\(", alternatives):
+            findings.append(Finding(unit["path"], lineno, "ADVISORY",
+                                    "possible legacy notation: declare a tag payload with CARRIES (checklist 1)"))
         for pattern, hint in LEGACY_NOTATION:
-            if re.search(pattern, code.strip()):
+            if re.search(pattern, text):
                 findings.append(Finding(unit["path"], lineno, "ADVISORY",
                                         f"possible legacy notation: {hint} (checklist 1)"))
 

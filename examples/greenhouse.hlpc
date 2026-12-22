@@ -98,7 +98,7 @@ SYNC COMPUTE below-target TAKES zone, moisture
     RETURN moisture is below zone.target-moisture-range.low
 
 ASYNC READ read-zone-moisture TAKES zone
-    RETURNS plausible CARRIES value OR implausible CARRIES raw OR sensor-unavailable
+    RETURNS reading
     RETURN AWAIT soil-sensor.read(zone)
         # a raw value is classified against the plausible range; calibration is UNSPECIFIED
 
