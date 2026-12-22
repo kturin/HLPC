@@ -12,28 +12,9 @@ HLPC exists to express software intent. A primary goal is to reduce the mental e
 
 It is not a specification language unless the author wants it to be. It is not really pseudocode unless the author wants it to be. It may be a design sketch, an explanation of an existing system, a behavioural contract, an architectural model, a precise algorithm, or a mixture of all of these. No particular document form is compulsory.
 
-![Intent and interpretation](diagrams/intent.svg)
-
 ## II. The language of what matters
 
 > Selective precision — being extremely precise about what matters and deliberately imprecise about what doesn't.
-
-A developer should be free to specify the exact algorithm for one operation and delegate the implementation of its neighbour. Precision is not a global property of a document. It is a choice made at each meaningful statement.
-
-```hlpc
-ASYNC READ reverse-geocode TAKES location
-    RETURN a human-readable address
-    GUARANTEE only the requested location is disclosed to the provider
-    UNSPECIFIED provider selection and address formatting
-```
-
-The contract can be meaningful even if the algorithm and format are not defined. Conversely, when the algorithm is the intent, describing it explicitly is entirely legitimate.
-
-The desired outcome is not maximal formalism. It is maximal clarity about what the author is communicating.
-
-> Formal until not formal, but formally obvious when not formal.
-
-An informal statement may be mandatory, optional, exploratory or explanatory. The semantic role of its container can be defined even when the words inside require human or LLM interpretation. The language should make this difference visible, not pretend that natural-language meaning has become mathematically decidable.
 
 ```hlpc
 COMPUTE distribute-resources TAKES resources, recipients
@@ -43,6 +24,18 @@ COMPUTE distribute-resources TAKES resources, recipients
     UNRESOLVED definition of fairness
     UNSPECIFIED allocation algorithm
 ```
+
+The total must fit within the available resources, and nobody may receive a negative allocation. We can check both rules before we agree on what makes a distribution fair.
+
+Should everyone receive an equal share, or should recipients with greater needs receive more? `UNRESOLVED` leaves that question for the author. `UNSPECIFIED` gives the implementer freedom to choose an algorithm that satisfies the agreed rules.
+
+The author chooses how precise to be for each statement. A contract can be meaningful before anyone chooses an algorithm. When the algorithm itself matters, the author can specify it as precisely as needed.
+
+The desired outcome is not maximal formalism. It is maximal clarity about what the author is communicating.
+
+> Formal until not formal, but formally obvious when not formal.
+
+An informal statement may be mandatory, optional, exploratory or explanatory. The semantic role of its container can be defined even when the words inside require human or LLM interpretation. The language should make this difference visible, not pretend that natural-language meaning has become mathematically decidable.
 
 An unresolved decision is not delegated permission. A preference is not a requirement. A contextual phrase is not automatically a machine-checkable assertion.
 

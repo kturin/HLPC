@@ -273,6 +273,16 @@ Decisions D01 to D14 above predate this log.
 - **Affects:** [Specification](../SPECIFICATION.md), [greenhouse](../examples/greenhouse.hlpc) and [settings merge](../examples/three-way-merge.hlpc).
 - **Decided by:** The author.
 
+### D33 — Editable diagrams and examples
+
+- **Date:** 2026-12-22
+- **Status:** accepted for project documentation
+- **Decision:** Use Mermaid for flows, custom SVG for charts that need precise layout, annotated HLPC for notation and Markdown tables for comparisons. Preserve a useful visual when a table would obscure the behaviour.
+- **Reasoning:** Readers can edit the source directly. A shared time axis makes overlap and cancellation easy to compare.
+- **Application:** The [review workflow](../AGENT-INTEGRATION.md#coordinate-implementation-and-independent-review) shows how a failed check can lead back to the implementation, the checks or the agreed behaviour. The [manifesto](../MANIFESTO.md#ii-the-language-of-what-matters) uses resource allocation to illustrate both selective precision and incomplete knowledge.
+- **Affects:** [Maintaining diagrams](../diagrams/README.md).
+- **Decided by:** The author.
+
 ## Change discipline
 
 Record consequential decisions with their rationale and adoption status. Update examples when semantics change, but do not use an example alone as proof that a feature is adopted. Review language changes by meaningful distinction, composability, cognitive cost and language ownership. Preserve author choice about abstraction and document purpose. No release milestones or implementation commitments are implied by this agenda.

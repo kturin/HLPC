@@ -14,8 +14,6 @@ You can sketch an application, explain an existing system, describe an algorithm
 > 
 > HLPC is first and foremost a language of expressing software intent.
 
-![HLPC concept](diagrams/intent.svg)
-
 ## Precision where it matters
 
 > **Formal until not formal, but formally obvious when not formal.**
@@ -26,16 +24,17 @@ An entire brief can start as [`VIBE`](SPECIFICATION.md#12-vibe).
 VIBE Let me look up an address without sharing everywhere I've been.
 ```
 
-One possible refinement makes the disclosure boundary explicit.
+The author can turn that idea into a promise about what the provider may learn.
 
 ```hlpc
+# Define the lookup and name its input.
 ASYNC READ reverse-geocode TAKES location
     RETURN a human-readable address for location
     GUARANTEE only the requested location is disclosed to the provider
     UNSPECIFIED provider selection and address formatting
 ```
 
-The author specifies exactly what the provider may learn while leaving the lookup algorithm, provider and address format open. This is **selective precision**.
+The author leaves the choice of provider and address format to the implementer. Every implementation must respect the privacy guarantee. This is **selective precision**.
 
 ## Reading order
 
@@ -74,21 +73,26 @@ ASYNC READ reverse-geocode TAKES location
 
 WHEN location-map.selected-location CHANGES TO location
     SET result = pending
+    # Request a lookup without waiting for it here.
     START resolve-address(location)
         WITH Latest
         WITH Debounce USING 300ms
         PER location-map
 
+# Define what the lookup does when it starts.
 ASYNC ACTION resolve-address TAKES location
     SET result = AWAIT reverse-geocode(location)
 
+# Protect the display from the moment the selection changes.
 GUARANTEE a new selection immediately supersedes previous lookups,
     including during debounce
 GUARANTEE superseded lookups cannot update result
 UNSPECIFIED map provider, address formatting and cache implementation
 ```
 
-This example is complete with respect to its stated intent: selection triggers a lookup, the lookup produces an outcome, and that outcome determines what is presented. The external API and domain concepts are intentionally abstract. Completeness of intent does not require completeness of implementation.
+The guarantee takes effect when the selection changes. With [`Latest` and `Debounce`](libraries/STANDARD.md#when-does-a-new-search-supersede-the-old-one), the previous lookup loses permission to publish when the handler submits the new one. If the handler can run later, the implementation must also prevent older lookups from updating the panel during that gap.
+
+The sketch specifies what the user must see while leaving the implementation open.
 
 ## Participating in language design
 
@@ -100,6 +104,6 @@ Explore the [design directory](design/README.md), browse the [open questions](de
 
 This is a consolidated design draft derived from the founding conversation and its v0.1 starter artifacts. It is not a released standard. The language reference distinguishes endorsed directions from proposed semantics; examples test the latter without ratifying them. Removed ideas are not included in the active vocabulary. PascalCase policies, explicit policy scopes and several operational conventions are editorial proposals in this draft, not decisions silently attributed to the author.
 
-The guides use Markdown and standalone examples use plain `.hlpc` files. You can read them and view the SVG diagrams without installing any tools. See [Maintaining diagrams](diagrams/README.md) to edit the Graphviz sources.
+The guides use Markdown and standalone examples use plain `.hlpc` files. A Markdown preview with Mermaid support draws the flowcharts. See [Maintaining diagrams](diagrams/README.md) to edit the charts and examples.
 
 HLPC is available under the [MIT License](LICENSE).

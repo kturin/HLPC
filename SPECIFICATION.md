@@ -233,15 +233,15 @@ DERIVE dirty = revision != saved-revision
 
 ## 4. Operations: effects and time
 
-![Effect and completion axes](diagrams/effects.svg)
+Choose the effect contract and timing independently. For example, a calculation can finish asynchronously and still depend only on its inputs and fixed context.
 
-| Contract | Mutable environmental reads | Observable effects | Deterministic for same inputs |
+| Contract | May read state that can change? | May cause observable effects? | Same inputs and fixed context |
 |---|---|---|---|
-| `COMPUTE` | No | No | Yes, for declared outcomes and fixed context |
-| `READ` | Allowed | No, within relevant boundary | Not necessarily |
-| `ACTION` | Allowed | Allowed, not required | Not necessarily |
+| `COMPUTE` | No | No | Same declared outcome |
+| `READ` | Yes | No, within the relevant boundary | The outcome may vary |
+| `ACTION` | Yes | Yes, but effects are optional | The outcome may vary |
 
-`SYNC` means completion in the initiating execution before control proceeds. `ASYNC` means completion may be observed separately from initiation; it does not by itself guarantee a worker, parallelism, responsiveness or even a yield before every possible completion. Omitting the modifier leaves timing unconstrained unless context establishes it. These are behavioural contracts, not language-specific calling conventions.
+With `SYNC`, the operation finishes in the initiating execution before control proceeds. With `ASYNC`, the caller can observe completion separately from initiation. The operation may finish immediately. It need not run in parallel, use a worker or keep the caller responsive. Omitting the modifier leaves timing open unless the context specifies it. These modifiers describe observable behaviour. Each implementation language can use its own calling conventions.
 
 ```hlpc
 SYNC COMPUTE calculate-total TAKES items
@@ -314,8 +314,6 @@ In the [settings merge loop](examples/three-way-merge.hlpc), `present WITH none`
 
 ### 5.1 Pull and push
 
-![Value and event models](diagrams/reactivity.svg)
-
 `STATE`, `DERIVE`, `COMPUTE` and `READ` express values and their relationships. A value can be inspected whenever needed. `EVENT`, `STREAM`, `EMIT` and `WHEN` express occurrences and their consequences. A state may persist; an event is an occurrence, not a boolean latch. An event does not imply replay or buffering.
 
 ```hlpc
@@ -333,6 +331,24 @@ WHEN gps-positions RECEIVES value
 WHEN location CHANGES
     START resolve-address(location)
 ```
+
+```mermaid
+flowchart TD
+    accTitle: When a location selection starts a lookup
+    accDescr: The selection handler sets location. Only a distinct change in location triggers the lookup, even if the old and new locations are both valid.
+    sample["GPS handler emits a selection"] --> store["Selection handler sets location"]
+    store --> changed{"Did location change?"}
+    changed -->|Yes| lookup["Start address lookup"]
+    changed -->|No| skip["No new lookup"]
+    classDef step fill:#e6efff,stroke:#365ebb,color:#20394c
+    classDef decision fill:#fff0cd,stroke:#ae6a09,color:#20394c
+    classDef outcome fill:#d6f4ea,stroke:#087461,color:#20394c
+    class sample,store step
+    class changed decision
+    class lookup,skip outcome
+```
+
+Moving between valid locations starts a lookup even though `location-valid` stays true. Selecting the same location again can trigger the selection handler without triggering a lookup.
 
 `CARRIES` declares a payload. `SENDS` supplies its values and `RECEIVES` binds them to local names. Use `IF` to filter after binding, as in `WHEN access-decided RECEIVES badge, outcome IF outcome is grant`. Events and individual stream emissions admit positional values and named mappings. A signal without data needs no payload clause. In the [stylus example](examples/stylus-stream.hlpc), a handler receives a whole sample before `MATCH` inspects its tag.
 
@@ -377,11 +393,16 @@ Under [D21](design/DESIGN-STATUS.md#d21--waiting-for-identified-work), a wait on
 
 ### 6.3 Completion, cancellation and cleanup
 
-![Invocation lifecycle](diagrams/lifecycle.svg)
-
 `FINISHES` covers success, failure and cancellation of an accepted logical invocation. An accepted invocation can finish cancelled before its body starts. While the invocation remains valid and identifiable, observers can determine whether it finished and, if so, whether it succeeded, failed or was cancelled. Result values, error details and external resources have their own retention contracts. A successful build can remain identifiable after its artifact expires.
 
-`WHEN attempt FINISHES` reacts to completion during the handler's active lifetime. Activating a handler later does not replay completion. State when the handler becomes active if timing matters. This example assumes the handlers are active at acceptance and the result or error is available to the matching handler. Textual order alone gives no such assurance.
+Suppose `upload-attempt` identifies an accepted upload and the reference stays valid.
+
+| Observer | Active when the upload finishes | Activated later |
+|---|---|---|
+| `AWAIT upload-attempt FINISHES` | Completion satisfies the wait. | The wait is satisfied immediately. |
+| `WHEN upload-attempt FINISHES` | Completion triggers the handler. | The handler misses this completion. |
+
+State when a handler becomes active if timing matters. In this example, the handlers are active at acceptance and the matching handler can access the result or error. Textual order alone guarantees neither.
 
 ```hlpc
 START upload(file) AS upload-attempt
@@ -400,9 +421,7 @@ WHEN upload-attempt FINISHES WITH cancelled
 
 ### 6.4 Invocation policies
 
-![Concurrency policy comparison](diagrams/policies.svg)
-
-Policies describe invocation acceptance, ordering, overlap, timing, reuse and identity. They are separate from an operation's effect and timing contract. This draft uses extension notation as a **working choice**:
+Policies describe acceptance, ordering, overlap, timing, reuse and identity. The [Standard Library timeline](libraries/STANDARD.md#what-happens-when-b-and-c-arrive-while-a-is-running) compares overlapping requests under different policies. Policies are separate from the operation's own effect and timing contract. The draft provisionally uses extension notation for policies.
 
 ```hlpc
 WHEN search-input CHANGES
@@ -434,7 +453,17 @@ Rollback, durability, distributed transactions and isolation mechanisms require 
 
 ## 8. Contracts, intent and incomplete knowledge
 
-![Precision and semantic role](diagrams/precision.svg)
+The keyword tells the reader how to treat the statement. Its content can still require judgement.
+
+```hlpc
+# Count the suggestions to check this promise.
+GUARANTEE the list contains at most ten suggestions
+
+# Agree on what makes a suggestion relevant before testing this one.
+GUARANTEE every suggestion is relevant to the query
+```
+
+Both promises are mandatory. A [`VIBE` passage](#12-vibe) about helpful suggestions would guide interpretation without making either promise.
 
 ```hlpc
 ASYNC ACTION withdraw TAKES account, amount
@@ -463,13 +492,11 @@ CONSEQUENCE continuous input may postpone a debounced lookup
 
 ## 9. Semantic ownership
 
-![Language ownership](diagrams/ownership.svg)
-
-HLPC supplies [built-in libraries](libraries/README.md) as ordinary extensions. Project authors have the same expressive capabilities and may substitute their own definitions. See [Writing and using extensions](EXTENSION-GUIDE.md).
+HLPC supplies [built-in libraries](libraries/README.md) as ordinary extensions. Project authors have the same expressive capabilities and may substitute their own definitions. See the [ownership examples](EXTENSION-GUIDE.md#1-language-ownership) for the distinction between core constructs, application calls and extensions.
 
 Prefer ordinary calls for ordinary operations. Use a reusable concept for domain vocabulary; use standardized policies where shared behavioural interpretation is beneficial. Add kernel semantics only when existing constructs cannot express the distinction equally clearly.
 
-`Button`, `Alert`, `PaymentProvider`, `Transaction`, `Monitor`, `Scenario`, `Idempotent` and `Durable` belong to extension vocabulary. `DEFINE` is the proposed means for expressing their intent. When introducing an extension, [use `AS` to indicate its category](EXTENSION-GUIDE.md#1-language-ownership) where helpful. This is a recommendation. The interpretation model remains under design. No domain-specific uppercase vocabulary is required.
+The draft proposes `DEFINE` for extension definitions. The [recommended practice](design/DESIGN-STATUS.md#d23--indicating-an-extension-category-with-as) is to include `AS` when the category helps the reader. The interpretation model remains under design.
 
 ## 10. Progressive refinement and conformance
 

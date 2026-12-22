@@ -27,9 +27,28 @@ Keep permissions in the host. A review can end with a chat response. Editing cod
 
 ## Coordinate implementation and independent review
 
-![A human and agent refine intent before implementation and independent review](diagrams/workflow.svg)
+For a one-off explanation, stop after describing the behaviour. For implementation, first agree with the author on what the software should do. One person can perform several roles. If a check fails, the author or maintainer decides what to correct. Run the checks again after the correction.
 
-One person can perform several roles. For a one-off explanation, stop after describing the behaviour. For an implementation task, the following handoffs keep the evidence for each decision visible.
+```mermaid
+flowchart TD
+    accTitle: Implementation and independent review
+    accDescr: The implementer and reviewer start from the same agreed intent. If a check fails, the author or maintainer decides whether to fix the implementation, correct the check or revise the agreed behaviour. Recheck the result.
+    intent["Agreed behaviour"] --> build["Implement the change"]
+    intent --> predict["Design independent checks"]
+    build --> compare{"Checks pass?"}
+    predict --> compare
+    compare -->|Yes| record["Record evidence and gaps"]
+    compare -->|No| decide{"What needs correction?"}
+    decide -->|Implementation| build
+    decide -->|Checks| predict
+    decide -->|Agreed behaviour| intent
+    classDef step fill:#e6efff,stroke:#365ebb,color:#20394c
+    classDef decision fill:#fff0cd,stroke:#ae6a09,color:#20394c
+    classDef outcome fill:#d6f4ea,stroke:#087461,color:#20394c
+    class intent,build,predict step
+    class compare,decide decision
+    class record outcome
+```
 
 | Role | What to pass on |
 |---|---|
@@ -37,7 +56,7 @@ One person can perform several roles. For a one-off explanation, stop after desc
 | Intent reviewer | A [scenario](USAGE.md#reviewing-intent) that could contradict a guarantee. Flag blocking decisions and distinguish them from delegated choices. Obtain author agreement before treating exploratory intent as a requirement. |
 | Implementer | The change, the intent revision it implements and any visible choices made within the contract. |
 | Independent reviewer | Expected observations derived from the agreed intent, the checks actually run and any gaps in the evidence. |
-| Author or maintainer | A resolution for each discrepancy. If desired behaviour changed, record the new decision in the [intent log](USAGE.md#keep-an-intent-log-with-or-without-agents) when the project maintains one. |
+| Author or maintainer | Explain the decision to those making the correction. If the agreed behaviour changes, update the [intent log](USAGE.md#keep-an-intent-log-with-or-without-agents) when the project maintains one. |
 
 For example, give the reviewer the [search guarantee](USAGE.md#example-pre-review) before showing them the implementation. They can try returning an old result after the user types the same query twice. A test copied from a query-string comparison could miss that failure.
 

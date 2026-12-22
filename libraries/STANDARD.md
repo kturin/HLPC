@@ -12,6 +12,14 @@ An **attempt** requests work. **Acceptance** means the system has taken responsi
 
 A **scope** identifies which invocations compete. For example, `PER folder` lets exports to different folders proceed independently. The `invocation-policy` interpretation context, admission and start event vocabulary still need definition.
 
+### What happens when B and C arrive while A is running?
+
+A, B and C arrive in the same scope at times 0, 1 and 2. Without interruption, A takes 3 time units and B and C take 2 each. Requests publish results only on successful completion. The queue has room and there is enough capacity for independent requests to overlap.
+
+Each row shows a possible schedule under one policy.
+
+[![Latest cancels A and B, though their providers may keep working. First runs only A. Queue runs A, B and C in order. Parallel lets them overlap.](../diagrams/policies.svg)](../diagrams/policies.svg)
+
 ### Latest
 
 An accepted invocation immediately supersedes earlier unfinished invocations in the same scope. They lose permission to publish results, including errors and status updates. A provider may still finish its physical work. With [Debounce](#debounce) on the same invocation and no other admission rule, acceptance occurs at submission.
@@ -193,8 +201,6 @@ DEFINE Scenario AS interpretation-context
 The [extension guide](../EXTENSION-GUIDE.md#5-alternative-interpretation-contexts) shows both forms in use. How tools interpret their contents remains [an open question](../design/proposals/define-bootstrapping.md).
 
 ## Combining policies
-
-![Invocation policy timelines](../diagrams/policies.svg)
 
 ### When does a new search supersede the old one?
 

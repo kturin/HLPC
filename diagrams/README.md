@@ -1,27 +1,16 @@
 # Maintaining diagrams
 
-The diagrams illustrate HLPC concepts. The surrounding text explains which behaviour readers can rely on. Each diagram has an editable Graphviz source (`.dot`) and a matching image (`.svg`). Only regeneration requires Graphviz.
+Edit the example or diagram where the reader encounters it. Keep a single source for each illustration and link to it from other sections. The [documentation decision](../design/DESIGN-STATUS.md#d33--editable-diagrams-and-examples) explains the choice of formats.
 
-## Update a diagram
-
-1. Find the source in the table below, read the linked sections and edit the matching `.dot` file.
-2. From the repository root, regenerate the SVG with Graphviz. For example, to update the lifecycle diagram, run
-
-   ```sh
-   dot -Tsvg diagrams/lifecycle.dot -o diagrams/lifecycle.svg
-   ```
-
-3. Open the SVG and check labels, arrows and spacing. Preview it in each document that uses it. Keep the source, image and any changes to the explanation together.
-
-## Where to check the result
-
-| Source | Related sections |
+| What should the reader see? | Where to edit |
 |---|---|
-| [intent.dot](intent.dot) | [Project overview](../README.md) and [the subject of HLPC](../MANIFESTO.md#i-the-subject-is-intent) |
-| [effects.dot](effects.dot) | [Effects and time](../SPECIFICATION.md#4-operations-effects-and-time) |
-| [reactivity.dot](reactivity.dot) | [Relationships and events](../SPECIFICATION.md#5-control-relationships-and-events) |
-| [lifecycle.dot](lifecycle.dot) | [Completion, cancellation and cleanup](../SPECIFICATION.md#63-completion-cancellation-and-cleanup) |
-| [policies.dot](policies.dot) | [Invocation policies](../SPECIFICATION.md#64-invocation-policies) and [Standard Library sketches](../libraries/STANDARD.md#invocation-policies) |
-| [ownership.dot](ownership.dot) | [Semantic ownership](../SPECIFICATION.md#9-semantic-ownership) and [extension guide](../EXTENSION-GUIDE.md#1-language-ownership) |
-| [precision.dot](precision.dot) | [Contracts and incomplete knowledge](../SPECIFICATION.md#8-contracts-intent-and-incomplete-knowledge) |
-| [workflow.dot](workflow.dot) | [Implementation and independent review](../AGENT-INTEGRATION.md#coordinate-implementation-and-independent-review) |
+| What a statement means | Add a short comment beside the [HLPC statement](../README.md#a-taste-of-hlpc). |
+| How alternatives differ | Align the cases in a [Markdown table](../SPECIFICATION.md#63-completion-cancellation-and-cleanup). |
+| What triggers a reaction or who makes a decision | Edit the Mermaid block in [the specification](../SPECIFICATION.md#51-pull-and-push) or [the review workflow](../AGENT-INTEGRATION.md#coordinate-implementation-and-independent-review). |
+| When requests start, overlap or lose permission to publish | Edit [policies.svg](policies.svg) directly. Each time unit spans 72 pixels. Keep the ticks, arrivals and bars aligned. |
+
+In Mermaid, use blue for steps, amber for decisions and green for outcomes. In the timeline, colour follows each request across policies.
+
+Use the surrounding heading and state any assumptions that affect the outcome. Keep labels short. Give arrows a clear meaning and use text to distinguish cases even without colour. Describe the behaviour in Mermaid accessibility text or in the SVG title, description and Markdown alternative text.
+
+Preview the changed section at wide and narrow widths. Use a Mermaid preview for flowcharts. Check the [timeline](../libraries/STANDARD.md#what-happens-when-b-and-c-arrive-while-a-is-running) against the policy definitions, including what can continue after cancellation. Run `python tools/check_examples.py` from the repository root to check examples and links.

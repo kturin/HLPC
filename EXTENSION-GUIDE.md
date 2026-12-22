@@ -6,11 +6,17 @@ To use an existing definition, start with the [built-in libraries](libraries/REA
 
 ## 1. Language ownership
 
-![Language ownership](diagrams/ownership.svg)
+A project can define its own extensions or use [built-in libraries](libraries/README.md). Both have the same standing. An application can also use core constructs directly.
 
-Projects and built-in libraries can supply extensions at the same level. The diagram groups reusable behaviours broadly. `Latest` and `Queue` govern invocations, while `Idempotent` and `Durable` describe effect and persistence contracts.
-
-The language should be able to describe reusable concepts without turning every useful concept into a reserved keyword. UI controls, transactions, monitoring, scenarios, storage and invocation policies belong to different abstraction layers. The author explicitly endorsed separating domain vocabulary from uppercase language constructs and exploring definitions in HLPC itself.
+| Who supplies the meaning? | Example | What it describes |
+|---|---|---|
+| HLPC | `STATE` | A value that can change |
+| An application | `resolve-address(location)` | A call to an operation the project defines |
+| A project extension | `DurableTransaction` | A transaction with [project-specific guarantees](#3-persistence-repeatability-and-transactions) |
+| The UI library | [`Button`](libraries/UI.md#button) | A control the user can activate |
+| The Standard Library | [`Latest`](libraries/STANDARD.md#latest) | Which invocations may still publish |
+| The Standard Library | [`Idempotent`](libraries/STANDARD.md#idempotent) | Which effects may occur at most once per key |
+| The Standard Library | [`Durable`](libraries/STANDARD.md#durable) | Which state must survive a restart |
 
 `DEFINE` is our proposed general-purpose mechanism. It specifies what a reusable concept means, not necessarily how to instantiate or implement it. It is not yet a class system, macro system or formal metaprogramming facility.
 

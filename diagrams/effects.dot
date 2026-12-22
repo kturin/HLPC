@@ -1,7 +1,0 @@
-digraph HLPC {
-graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontcolor="#172b3a"];
-node [shape=box, style="rounded,filled", fillcolor="#f1f5f7", color="#a6b8c2", penwidth=1.2, fontname="DejaVu Sans", fontsize=12, fontcolor="#172b3a", margin="0.18,0.12"];
-edge [color="#718795", fontname="DejaVu Sans", fontsize=10, fontcolor="#405b6a", arrowsize=.75];
-rankdir=TB;
-t [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="6" CELLPADDING="12" COLOR="#a6b8c2"><TR><TD BORDER="0"></TD><TD BGCOLOR="#d8efeb"><B>COMPUTE</B><BR/>pure computation</TD><TD BGCOLOR="#e4edf7"><B>READ</B><BR/>non-mutating access</TD><TD BGCOLOR="#fff3d9"><B>ACTION</B><BR/>effects permitted</TD></TR><TR><TD BGCOLOR="#f1f5f7"><B>SYNC</B></TD><TD>Calculate total</TD><TD>Capture snapshot</TD><TD>Change state</TD></TR><TR><TD BGCOLOR="#f1f5f7"><B>ASYNC</B></TD><TD>Analyze document</TD><TD>Fetch address</TD><TD>Persist order</TD></TR><TR><TD COLSPAN="4" BORDER="0">Completion semantics do not imply parallelism or non-blocking execution.</TD></TR></TABLE>>];
-}
