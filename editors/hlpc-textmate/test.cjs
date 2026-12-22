@@ -79,14 +79,17 @@ async function main() {
   });
   assert.ok(!tokenize(palette).flat().some(([,s]) => s.startsWith('constant.')));
   check('MATCH result\n    agreed MATCH\n        absent: CONTINUE\n    grant: proceed()\nsteps: finish', {
-    agreed: 'constant.other.enum', absent: 'constant.other.enum', grant: 'constant.other.enum',
+    agreed: 'constant.other.enum', absent: 'constant.other.pattern', grant: 'constant.other.pattern',
     steps: 'variable.other.property'
   });
   assert.deepEqual(tokenize(prose)[0], [[prose, 'source.hlpc']]);
   check(read(path.join(root, 'examples/highlighter.hlpc')), {
-    newline: 'constant.other.enum', 'comment marker outside string': 'constant.other.pattern.prose',
+    newline: 'constant.other.pattern', 'comment marker outside string': 'constant.other.pattern.prose',
     'opening quote': 'constant.other.pattern.prose', 'numeric literal': 'constant.other.pattern.prose',
     'known operator or punctuation': 'constant.other.pattern.prose', OTHERWISE: 'keyword.control'
+  });
+  check('OPEN TYPE document = invoice OR receipt\nMATCH item\n    suspicious: flag(item)\n    OTHERWISE: archive(item)', {
+    suspicious: 'constant.other.pattern', flag: 'support.function.call', OTHERWISE: 'keyword.control'
   });
   const branches = [
     'MATCH input',
@@ -102,6 +105,17 @@ async function main() {
     OTHERWISE: 'keyword.control', STOP: 'keyword.control'
   });
   assert.equal(tokenize(branches).flat().filter(([,s]) => s === 'constant.other.pattern.prose.hlpc').length, 1);
+  check('OPEN TYPE document = invoice CARRIES amount, currency OR receipt', {
+    OPEN: 'keyword.operator.word', TYPE: 'storage.type.structure', document: 'entity.name.type',
+    invoice: 'constant.other.enum', receipt: 'constant.other.enum'
+  });
+  for (const declaration of ['TYPE document = ANY', 'TYPE document = receipt OR ANY', 'RETURNS found CARRIES address OR missing OR ANY'])
+    check(declaration, {ANY: 'keyword.operator.word'});
+  check('TYPE document = invoice CARRIES amount\n    OR receipt\n    OR ANY', {
+    receipt: 'constant.other.enum', ANY: 'keyword.operator.word'
+  });
+  check('OPEN TYPE document', {OPEN: 'keyword.operator.word', document: 'entity.name.type'});
+  check('AWAIT ANY OF (a, b)', {'ANY OF': 'keyword.operator.word'});
   check('TYPE verdict = grant OR deny CARRIES reason\nTYPE choice = true OR false OR none', {
     grant: 'constant.other.enum', deny: 'constant.other.enum', true: 'constant.other.enum',
     false: 'constant.other.enum', none: 'constant.other.enum'

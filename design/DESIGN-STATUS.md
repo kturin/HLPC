@@ -44,7 +44,10 @@ The motto “Formal until not formal, but formally obvious when not formal” an
 | Priority | Question | Suggested experiment |
 |---|---|---|
 | High | Explicit boundaries of informal text, identifiers, contextual connectors, and multiline expressions | Test [prose boundaries](proposals/informal-text.md). Decide whether [`WITHIN`](../GLOSSARY.md#within) needs a declared boundary and whether [`OVER`](../GLOSSARY.md#over) belongs in preference syntax. |
-| High | Prose patterns in [`MATCH`](../SPECIFICATION.md#5-control-relationships-and-events) branches: one-word descriptions versus tags, and `IF` before the colon as a guard or part of the phrase | Verify and refine the working interpretation. Ask readers to explain `newline: recognize line-break` beside `opening quote: consume string` in the [highlighter](../examples/highlighter.hlpc). Then compare readings of `text is IF valid: go()`. |
+| High | Prose patterns in [`MATCH`](../SPECIFICATION.md#5-control-relationships-and-events) branches: the role of `IF` before the colon and priority when patterns overlap | Try `text is IF valid: go()` and swap overlapping whitespace and newline branches in the [highlighter](../examples/highlighter.hlpc). |
+| High | Undeclared labels with `BINDS` on an [open type](../SPECIFICATION.md#tags-and-descriptions) | The recommendation is to read the label as an undeclared tag because only a tag has a payload to extract. Try `report BINDS total` on the open `document` type. Compare this with flagging every such label. Decide whether `tag MATCH` should follow the same rule. |
+| High | Incomplete matches | A match on `grant OR deny` handles only `grant`. When should a reviewer flag the omission? What happens if no branch applies? Compare an open type with and without `OTHERWISE`. |
+| High | A single tag or a reference to a named type | Compare `OPEN TYPE document = invoice` with `TYPE document = invoice OR ANY` when `invoice` also names a type. How should editors resolve the name? Keep named results such as `RETURNS reading` in mind. |
 | High | Temporal model: handler lifetime, initial delivery, equality, event ordering, reentrancy, argument capture, cleanup | Try reverse geocoding with rapid changes. Try separate [score updates](proposals/observation-boundaries.md#live-scoreboard) with a slow listener. Which notifications must arrive? |
 | High | Policy composition beyond D20, shared scope, timeout and retry | [Compare First with Debounce and Queue with Retry](proposals/policy-composition.md). Check which work occupies a place while it waits. |
 | High | Extension bootstrapping: `DEFINE` categories, contexts, binding, resolution, versioning | Test the [bootstrapping proposal](proposals/define-bootstrapping.md) by defining Button, Transaction, Monitor, Scenario and one policy without special syntax. |
@@ -252,6 +255,7 @@ Decisions D01 to D14 above predate this log.
 - **Date:** 2026-12-22
 - **Status:** accepted
 - **Decision:** In tagged declarations, `OR` starts another alternative and commas separate fields after `CARRIES`. Declare alternatives within a field separately. A `FINISHES WITH` handler can use `BINDS` to name the selected payload locally.
+- **Later clarification:** [D34](#d34--open-alternatives) also permits `OR ANY` after the payload to leave the declaration open.
 - **Reasoning:** Readers can tell which fields belong to a tag and recognize the same binding operation in a branch and a completion handler.
 - **Affects:** [Reading WITH](../SPECIFICATION.md#reading-with) and [tagged values](proposals/call-notation.md#tagged-values-and-patterns).
 - **Decided by:** The author.
@@ -281,6 +285,18 @@ Decisions D01 to D14 above predate this log.
 - **Reasoning:** Readers can edit the source directly. A shared time axis makes overlap and cancellation easy to compare.
 - **Application:** The [review workflow](../AGENT-INTEGRATION.md#coordinate-implementation-and-independent-review) shows how a failed check can lead back to the implementation, the checks or the agreed behaviour. The [manifesto](../MANIFESTO.md#ii-the-language-of-what-matters) uses resource allocation to illustrate both selective precision and incomplete knowledge.
 - **Affects:** [Maintaining diagrams](../diagrams/README.md).
+- **Decided by:** The author.
+
+### D34 — Open alternatives
+
+- **Date:** 2026-12-22
+- **Status:** accepted for tagged declarations and the interpretation of bare `MATCH` labels
+- **Decision:** A tagged list is closed by default. `OPEN TYPE` and `OR ANY` express the same permission to add alternatives. Every guarantee on a known alternative still applies. `ANY` is a descriptor, so it adds no kernel construct or matchable tag.
+- **Matching:** A sketch can use untyped descriptions. A bare label matching a declared tag selects it. On a closed type, flag an unknown bare identifier. When refining a type, check that each branch still matches the intended cases. On an open type, [read an undeclared bare label](../SPECIFICATION.md#tags-and-descriptions) as prose by default. Context may establish an additional tag. Clarify ambiguity that affects the required behaviour.
+- **Meaning of openness:** More alternatives may arrive, whether the author is still refining the list or others can add kinds later. In general, read an open type as work in progress that may change rapidly. `UNRESOLVED` can mark the list itself as unfinished.
+- **Reasoning:** Authors can add or remove `OR ANY` during refinement without erasing known alternatives. The declaration controls openness wherever the type is used. Relaxing the check on undeclared labels is deliberate. It supports progressive refinement and relies on the judgement of human and model readers.
+- **Not decided here:** The reading of an undeclared label with `BINDS` is a recommendation on the [open agenda](#open-design-agenda).
+- **Affects:** Specification on [open alternatives](../SPECIFICATION.md#open-alternatives) and [branch labels](../SPECIFICATION.md#tags-and-descriptions), [glossary](../GLOSSARY.md), [example checklist](../EXAMPLES.md#consistency-checklist), [call notation](proposals/call-notation.md#tagged-values-and-patterns) and the [editor integrations](../editors/README.md).
 - **Decided by:** The author.
 
 ## Change discipline

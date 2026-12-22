@@ -57,6 +57,8 @@ The call is `decide(badge-is-revoked)`. The value `deny WITH revoked` supplies t
 
 [D30](../DESIGN-STATUS.md#d30--payload-boundaries-and-completion-handlers) clarifies where a payload ends. In `RETURNS found CARRIES key, value OR missing`, both fields belong to `found`. A completion handler can also match and bind an outcome, as in `WHEN lookup FINISHES WITH failure BINDS error`.
 
+The `verdict` list above is closed, so a branch labelled `denny` should be flagged. Under [D34](../DESIGN-STATUS.md#d34--open-alternatives), a type can also be declared [open to additional alternatives](../../SPECIFICATION.md#open-alternatives).
+
 ## Nested patterns
 
 **Accepted in [D28](../DESIGN-STATUS.md#d28--nested-pattern-matching).** In the [settings merge](../../examples/three-way-merge.hlpc), `result` stands for the result of reconciling the current key. Prefer the compact form when the only use of the agreed slot is to inspect its tag.

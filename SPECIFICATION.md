@@ -67,7 +67,7 @@ The inventory below describes the working kernel. Compound constructs appear und
 |---|---|
 | `MODULE` | Group related intent in a named boundary. |
 | `DEFINE` | Describe a reusable concept and its semantic contract; experimental. |
-| `TYPE` | Describe a value's shape or possible alternatives. |
+| `TYPE` | Describe a value's shape or possible alternatives. A list of alternatives can be [closed or open](#open-alternatives). |
 | `EXTERNAL` | Identify a dependency outside the current boundary. |
 | `LIFETIME` | Specify temporal ownership of state, handlers and operations. |
 | `PER` | Scope state, a policy or a guarantee independently by a key. |
@@ -163,6 +163,8 @@ The inventory below describes the working kernel. Compound constructs appear und
 
 `AND`, `OR`, `NOT`, `ANY OF`, `ALL OF`, `NONE OF`, `FIRST OF`, `WHERE`, `AS`, `TAKES`, `USING`, `CARRIES`, `SENDS`, `RECEIVES`, `BINDS`, `WITH`, `FROM`, `TO`, `ON`, `ONLY IF`, `UNLESS` are useful connectors, not separate fundamental behavioural concepts. Equality, membership and ranges may be expressed through familiar mathematical notation or readable prose. Connectors with natural-language overlap are contextual; a full grammar is not yet fixed. `ON FAILURE` is an illustrative outcome-handler form, with exact exceptional-outcome semantics open.
 
+`OPEN` and `ANY` describe [open alternatives](#open-alternatives) in declarations.
+
 The examples also use [`WITHIN`](GLOSSARY.md#within) to indicate a boundary and [`OVER`](GLOSSARY.md#over) to compare preferences. Their readings are working assumptions pending an author decision on connector status.
 
 #### Declarations and calls
@@ -199,7 +201,7 @@ RETURN deny WITH reason
 
 `FINISHES WITH` is an existing outcome selector. In `WHEN attempt FINISHES WITH cancelled`, the handler selects an observed cancellation. It neither requests cancellation nor constructs a new outcome. A completion handler can bind the selected payload just like a `MATCH` branch. In `WHEN upload-attempt FINISHES WITH success BINDS result`, only success triggers the handler and `result` is local to it.
 
-In a tagged `TYPE` or `RETURNS` declaration, `OR` starts the next alternative. Commas after `CARRIES` separate fields of the current alternative. For example, `RETURNS rendered CARRIES document OR busy` gives only `rendered` a payload. If the payload itself has alternatives, name them separately.
+In a tagged `TYPE` or `RETURNS` declaration, `OR` introduces another alternative or the openness descriptor `ANY`. Commas after `CARRIES` separate fields of the current alternative. For example, `RETURNS rendered CARRIES document OR busy` gives only `rendered` a payload. If the payload itself has alternatives, name them separately.
 
 ```hlpc
 TYPE reason = timeout OR refused
@@ -207,6 +209,31 @@ TYPE result = failed CARRIES reason OR succeeded
 ```
 
 For a declaration such as `TYPE verdict = grant OR deny CARRIES reason`, `CARRIES` describes the data a denial contains. In a `MATCH` branch, `deny BINDS why` selects a denial and makes its reason available locally as `why`. The name can differ from the declared field. The `grant` branch needs no binding. See the [worked example](design/proposals/call-notation.md#tagged-values-and-patterns).
+
+#### Open alternatives
+
+A tagged declaration lists all permitted alternatives by default. To allow additional alternatives, write `OPEN TYPE` or include `OR ANY`. These declarations have the same meaning under [D34](design/DESIGN-STATUS.md#d34--open-alternatives).
+
+```hlpc
+OPEN TYPE document = invoice CARRIES amount, currency OR receipt
+```
+
+```hlpc
+TYPE document = invoice CARRIES amount, currency OR receipt OR ANY
+```
+
+A new kind of document such as `report` is permitted. Every `invoice` still requires both `amount` and `currency`. An invoice missing its currency violates the declaration. `ANY` describes openness and introduces no tag of its own.
+
+Read an open type as work in progress. More alternatives may arrive, either because the author is still refining the list or because others can add kinds later. Expect the type to change, perhaps often. To point out that the list itself is unfinished, add an `UNRESOLVED` statement.
+
+```hlpc
+OPEN TYPE document = invoice CARRIES amount, currency OR receipt
+UNRESOLVED which other kinds of document we accept
+```
+
+Start with `OPEN TYPE document` or `TYPE document = ANY` when no alternatives are known. As the design develops, keep the known tags and their guarantees visible. Remove the openness descriptor when the list is complete, then check whether existing uses still fit. A type may also remain open indefinitely.
+
+Use `OPEN` before `TYPE`. For inline results, put `OR ANY` in the list of alternatives, as in `RETURNS found CARRIES address OR missing OR ANY`. A `MATCH` that handles only the named tags can still encounter another alternative. Use `OTHERWISE` when those cases share a response. Openness also affects how to read an undeclared label in a branch. See [tags and descriptions](#tags-and-descriptions).
 
 ## 3. Boundaries, ownership and values
 
@@ -296,7 +323,39 @@ WHILE queue is not empty
 
 Ordinary collection and domain operations are expressed as named calls. A block `WHILE` repeats; a temporal modifier `WHILE` limits applicability. Neither implies polling, automatic yielding or cancellation of already running operations. `UNTIL` terminates the indicated behaviour; whether a loop tests before its first iteration is a remaining grammar question when not obvious.
 
-**Working interpretation.** A `MATCH` branch can describe a pattern in prose. In the [highlighter example](examples/highlighter.hlpc), `comment marker outside string: consume until line end as comment` uses the whole phrase before the colon as the condition. The words describe what to recognize. They introduce no local names. How to tell a one-word description from a tag, and how to read `IF` inside the phrase, remain on the [open agenda](design/DESIGN-STATUS.md#open-design-agenda).
+#### Tags and descriptions
+
+A branch can describe a pattern in prose. In the [highlighter](examples/highlighter.hlpc), `newline` and `comment marker outside string` both describe text at the cursor. Neither introduces a local name. A sketch may deliberately leave the subject untyped, then add a type as the design develops.
+
+A bare label is a single identifier directly before the colon, such as `newline` or `sensor-unavailable`. How to read it depends on the type of the matched value.
+
+| Type of the matched value | Bare label | Reading |
+|---|---|---|
+| Open or closed | Declared tag | Select that alternative. |
+| Closed | Undeclared | Flag the label for clarification. In a match on `grant OR deny`, `denny` may be a typo. |
+| [Open](#open-alternatives) | Undeclared | Read it as a description by default. Context can establish that it names an additional tag. The branch alone does not declare one. |
+| Not declared | Any | Infer the meaning from the surrounding intent. |
+
+To flag a label, point it out to the author and ask what it means. Opening a type deliberately relaxes this check to allow [progressive refinement](#10-progressive-refinement-and-conformance). On `grant OR deny OR ANY`, an undeclared label alone gives no reason to flag it. Still flag likely typos. For example, `denny: refuse-access()` resembles `deny` and the action suggests the same intent. Closing the type restores the check for every undeclared bare label.
+
+The following fragment matches an undeclared label on an open type.
+
+```hlpc
+OPEN TYPE document = invoice CARRIES amount, currency OR receipt
+
+# Here item is a document.
+MATCH item
+    suspicious: flag-for-review(item)
+    OTHERWISE: archive(item)
+```
+
+By default, a suspicious invoice qualifies for review. If the sender's protocol defines `suspicious` as a distinct tag, the branch selects that tag instead. An item tagged `invoice` then goes to the fallback even if it looks suspicious.
+
+A sketch may leave the distinction open. If the readings lead to different behaviour that matters, ask the author to clarify. To make the property explicit, write `document showing signs of fraud`. To make the tag explicit, add it to the type. When opening or closing a type or adding a tag, check whether each branch still means what the author intended.
+
+**Recommendation, pending the author's decision.** On an open type, read an undeclared label followed by `BINDS` as a tag that has not been declared yet. Consider `report BINDS total: show(total)` in the match above. `BINDS` extracts a payload, and a description has none to extract. The branch shows that the author expects a `report` with data, while the type is still catching up. Ask what `report` carries only when that matters, and add the tag to the type as the design settles. The branch alone still declares nothing. On a closed type, flag the label as usual.
+
+The [open agenda](design/DESIGN-STATUS.md#open-design-agenda) tracks the role of `IF` before the colon and the choice between overlapping patterns.
 
 #### Nested patterns
 

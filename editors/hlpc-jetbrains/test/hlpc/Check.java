@@ -96,6 +96,26 @@ public class Check {
         link(events,"local-id)","local-id IF");
         String sibling = events + "\nWHEN another\n    show(local-id)";
         assert token(sibling, sibling.lastIndexOf("local-id")).target == -1;
+        String open = "OPEN TYPE document = invoice CARRIES amount OR receipt\nMATCH item\n    invoice BINDS price: show(price)";
+        assert token(open, 0).role == Role.CONNECTOR;
+        assert token(open, open.indexOf("document")).role == Role.CONCEPT;
+        link(open, "invoice BINDS", "invoice CARRIES");
+        String any = "TYPE document = receipt OR ANY";
+        assert token(any, any.indexOf("ANY")).role == Role.CONNECTOR;
+        for (String declaration : List.of(
+                "OPEN TYPE document = invoice CARRIES amount\n    OR receipt",
+                "TYPE document = invoice CARRIES amount\n    OR receipt\n    OR ANY")) {
+            String wrapped = declaration + "\nMATCH item\n    receipt: archive()\n    suspicious: flag()";
+            target(wrapped, "receipt", 2, 1);
+            target(wrapped, "suspicious", 1, 0);
+            assert token(wrapped, wrapped.indexOf("suspicious")).role == Role.PATTERN;
+            assert token(wrapped, wrapped.indexOf("receipt:")).role == Role.TAG;
+        }
+        String sketch = "MATCH item\n    suspicious: flag()";
+        assert token(sketch, sketch.indexOf("suspicious")).role == Role.PATTERN;
+        String refined = "TYPE document = invoice OR suspicious OR ANY\n" + sketch;
+        target(refined, "suspicious", 2, 1);
+        assert token(refined, refined.indexOf("suspicious:")).role == Role.TAG;
         String match = "TYPE result = found CARRIES address OR missing\nMATCH input\n    found BINDS x: display(x)\n    missing: STOP";
         link(match,"found BINDS","found CARRIES");
         link(match,"x)","x:");

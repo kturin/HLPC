@@ -67,15 +67,18 @@
     "declarations": {
       "patterns": [
         {
-          "begin": "^([ \\t]*)(?:(TYPE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\\s*=\\s*|(RETURNS)\\s+)(?=[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\s+(?:CARRIES|OR)\\b)",
+          "begin": "^([ \\t]*)(?:(?:(OPEN)\\s+)?(TYPE)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\\s*=\\s*|(RETURNS)\\s+)(?=[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\s+(?:CARRIES|OR)\\b)",
           "beginCaptures": {
             "2": {
-              "name": "storage.type.structure.hlpc"
+              "name": "keyword.operator.word.hlpc"
             },
             "3": {
-              "name": "entity.name.type.hlpc"
+              "name": "storage.type.structure.hlpc"
             },
             "4": {
+              "name": "entity.name.type.hlpc"
+            },
+            "5": {
               "name": "keyword.other.result.hlpc"
             }
           },
@@ -86,7 +89,7 @@
             },
             {
               "name": "keyword.operator.word.hlpc",
-              "match": "(?<![\\w-])(?:OR)(?![\\w-])"
+              "match": "(?<![\\w-])(?:OR|ANY)(?![\\w-])"
             },
             {
               "include": "#parameters"
@@ -307,10 +310,11 @@
             },
             {
               "comment": "Keep indented branch instructions out of the parent matcher. A nested MATCH opens its own context.",
-              "begin": "^([ \\t]*)(?:([a-z][a-z0-9-]*)(?=[ \\t]+BINDS\\b|[ \\t]*:)|(OTHERWISE)(?=[ \\t]*:))",
+              "begin": "^([ \\t]*)(?:([a-z][a-z0-9-]*)(?=[ \\t]+BINDS\\b)|([a-z][a-z0-9-]*)(?=[ \\t]*:)|(OTHERWISE)(?=[ \\t]*:))",
               "beginCaptures": {
                 "2": { "name": "constant.other.enum.hlpc" },
-                "3": { "name": "keyword.control.hlpc" }
+                "3": { "name": "constant.other.pattern.hlpc" },
+                "4": { "name": "keyword.control.hlpc" }
               },
               "end": "^(?!\\1[ \\t]|[ \\t]*$)",
               "patterns": [{ "include": "$self" }]
@@ -441,7 +445,7 @@
         },
         {
           "name": "keyword.operator.word.hlpc",
-          "match": "(?<![\\w-])(?:ALL\\s+OF|AND|ANY\\s+OF|AS|BINDS|CARRIES|FIRST\\s+OF|FROM|NONE\\s+OF|NOT|ONLY\\s+IF|ON|OR|OVER|RECEIVES|SENDS|TAKES|TO|UNLESS|USING|WHERE|WITH|WITHIN)(?![\\w-])"
+          "match": "(?<![\\w-])(?:ALL\\s+OF|AND|ANY\\s+OF|ANY|AS|BINDS|CARRIES|FIRST\\s+OF|FROM|NONE\\s+OF|NOT|ONLY\\s+IF|ON|OPEN|OR|OVER|RECEIVES|SENDS|TAKES|TO|UNLESS|USING|WHERE|WITH|WITHIN)(?![\\w-])"
         }
       ]
     }

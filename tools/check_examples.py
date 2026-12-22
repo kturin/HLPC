@@ -336,7 +336,7 @@ def check_notation(unit: dict, findings: list[Finding]):
             continue
         depth = len(code) - len(code.lstrip())
         # A wrapped condition can legitimately continue with OR ready(x).
-        header = re.match(r"^(?:RETURNS\b|TYPE\s+[\w.-]+\s*=)\s*", text)
+        header = re.match(r"^(?:RETURNS\b|(?:OPEN\s+)?TYPE\s+[\w.-]+\s*=)\s*", text)
         if header:
             declaration_indent = depth
             alternatives = text[header.end():]

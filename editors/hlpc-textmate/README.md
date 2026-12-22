@@ -49,7 +49,7 @@ Compare the declaration of `search` with its call on the last line. The indented
 
 ## What to expect
 
-Inside `MATCH`, compare `newline: recognize line-break` with `opening quote: consume string respecting escapes` in `examples/highlighter.hlpc`. The grammar highlights each full pattern up to the colon. The following instruction keeps its own styling. This is a line-based heuristic for prose, with separate rules for tags and bindings.
+Inside `MATCH`, compare `newline: recognize line-break` with `opening quote: consume string respecting escapes` in `examples/highlighter.hlpc`. The grammar highlights each full pattern up to the colon. The following instruction keeps its own styling. A bare label such as `newline:` gets a neutral pattern scope. The grammar cannot tell whether the subject declares a matching tag. Explicit `BINDS` and nested `tag MATCH` retain tag highlighting.
 
 Highlight a word for the role it plays in HLPC. For example, `true`, `false`, `none`, `grant` and `deny` are ordinary words in prose. In `TYPE verdict = grant OR deny CARRIES reason`, the declaration makes `grant` and `deny` tags.
 

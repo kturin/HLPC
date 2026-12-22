@@ -24,7 +24,7 @@ public final class Model {
         "AFTER ATOMIC AWAIT BECOMES BEFORE CANCEL CHANGES CONTINUE EACH EMIT EVERY FINALLY FINISHES FOR IF " +
         "LIFETIME MATCH OTHERWISE PER RETURN RETURNS SET START STOP SYNC ASYNC UNTIL VIBE WHEN WHILE");
     private static final Set<String> CONNECTORS = words(
-        "ALL AND ANY AS BINDS CARRIES FIRST FROM NONE NOT OF ON ONLY OR OVER RECEIVES SENDS TAKES TO UNLESS USING WHERE WITH WITHIN FAILURE");
+        "ALL AND ANY AS BINDS CARRIES FIRST FROM NONE NOT OF ON ONLY OPEN OR OVER RECEIVES SENDS TAKES TO UNLESS USING WHERE WITH WITHIN FAILURE");
     private static final Map<String, Role> HEADERS = Map.ofEntries(
         Map.entry("DEFINE", Role.STRUCTURE), Map.entry("MODULE", Role.STRUCTURE),
         Map.entry("TYPE", Role.STRUCTURE), Map.entry("EXTERNAL", Role.STRUCTURE),
@@ -42,7 +42,7 @@ public final class Model {
         public Role role;
         public int target = -1;
         private Scope scope;
-        private boolean declaration, literal;
+        private boolean declaration, literal, barePattern;
         /** The scope of the declaring line. A value is not visible inside its own initializer. */
         private Scope initializer;
         /** LET hides its name in continuation lines too. */
@@ -159,6 +159,8 @@ public final class Model {
         }
         if (row.isEmpty()) return;
         while (!stack.isEmpty() && stack.peek().indent >= indent) stack.pop();
+        // Keep OPEN in the token stream but parse the ordinary TYPE declaration.
+        if (at(row, 0).equals("OPEN") && at(row, 1).equals("TYPE")) row = row.subList(1, row.size());
         String head = at(row, 0);
         String parent = stack.isEmpty() ? "" : stack.peek().header;
         Scope outer = stack.isEmpty() ? module : stack.peek().scope;
@@ -201,8 +203,12 @@ public final class Model {
             if (at(row,i).equals(":")) { colon = i; break; }
         }
         if (branch && !head.equals("OTHERWISE")) {
-            if (at(row,1).equals("MATCH") || at(row,1).equals("BINDS") || colon == 1) {
+            if (at(row,1).equals("MATCH") || at(row,1).equals("BINDS")) {
                 if (row.get(0).role == Role.PROSE) row.get(0).role = Role.TAG;
+            } else if (colon == 1 && row.get(0).role == Role.PROSE) {
+                Token label = row.get(0);
+                label.barePattern = true;
+                label.role = Role.PATTERN;
             } else if (colon > 1) {
                 for (int i = 0; i < colon; i++) row.get(i).role = Role.PATTERN;
             }
@@ -232,7 +238,8 @@ public final class Model {
                 body.define(t, Role.VALUE);
             } else if (variants && (prev.equals("=") || prev.equals("OR") || prev.equals("RETURNS"))
                        && (next.equals("CARRIES") || next.equals("OR") || prev.equals("OR"))) {
-                Scope tags = parent.equals("RETURNS") ? outer.parent : outer;
+                // An indented OR declares its tag in the same scope as the first alternative.
+                Scope tags = head.equals("OR") ? outer.parent : outer;
                 if ((head.equals("RETURNS") || parent.equals("RETURNS")) && tags.parent != null)
                     tags = tags.parent;
                 tags.define(t, Role.TAG);
@@ -273,7 +280,7 @@ public final class Model {
 
     private void resolve(Token t) {
         if (t.scope == null || t.declaration || t.literal || !t.name()) return;
-        Role expected = switch (t.role) {
+        Role expected = t.barePattern ? Role.TAG : switch (t.role) {
             case CALL -> Role.FUNCTION;
             case SIGNAL, CONCEPT, TAG -> t.role;
             case PROSE, VALUE -> null;
@@ -294,7 +301,7 @@ public final class Model {
         if (def == null || def == t) return;
         if (t.role == Role.PROSE && def.role == Role.FUNCTION) return;
         if (t.role == Role.VALUE && def.role != Role.VALUE && def.role != Role.PARAMETER) return;
-        if (t.role == Role.PROSE) t.role = def.role;
+        if (t.role == Role.PROSE || t.barePattern) t.role = def.role;
         t.target = def.start;
     }
 }
